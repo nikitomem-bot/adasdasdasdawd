@@ -7,6 +7,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
@@ -31,6 +32,9 @@ public class VisualsClient implements ClientModInitializer {
         // 1. Создаём все модули (HUD, Target HUD, Viewmodel)
         ModuleManager.init();
         Greeting.init();
+
+        // 3D-боксы рисуются обычным depth-tested world pass: блоки закрывают их.
+        WorldRenderEvents.AFTER_ENTITIES.register(ModuleManager::renderWorld);
 
         // 2. Клавиша меню: правый Shift по умолчанию
         KeyMapping.Category category = KeyMapping.Category.register(

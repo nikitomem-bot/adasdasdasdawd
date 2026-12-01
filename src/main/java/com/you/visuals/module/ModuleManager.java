@@ -1,6 +1,8 @@
 package com.you.visuals.module;
 
 import com.you.visuals.module.impl.CombatAuraModule;
+import com.you.visuals.module.impl.BoxVisualsModule;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import com.you.visuals.module.impl.HealthHudModule;
 import com.you.visuals.module.impl.HitEffectsModule;
 import com.you.visuals.module.impl.InterfaceModule;
@@ -18,6 +20,7 @@ public final class ModuleManager {
     private static final List<Module> MODULES = new ArrayList<>();
     private static ViewmodelModule viewmodel;
     private static InterfaceModule ui;
+    private static BoxVisualsModule boxes;
 
     private ModuleManager() { }
 
@@ -30,6 +33,8 @@ public final class ModuleManager {
         MODULES.add(new CombatAuraModule());
         MODULES.add(new HitEffectsModule());
         MODULES.add(new TargetRingModule());
+        boxes = new BoxVisualsModule();
+        MODULES.add(boxes);
         MODULES.add(ui);
     }
 
@@ -39,6 +44,8 @@ public final class ModuleManager {
 
     /** Настройки внешнего вида меню. */
     public static InterfaceModule ui() { return ui; }
+
+    public static BoxVisualsModule boxes() { return boxes; }
 
     /** Каждый клиентский тик: обновляем цель и даём модулям поработать. */
     public static void tick(Minecraft mc) {
@@ -51,6 +58,12 @@ public final class ModuleManager {
     }
 
     /** Вызывается каждый кадр HUD: рисуем все включённые модули. */
+    public static void renderWorld(WorldRenderContext context) {
+        for (Module m : MODULES) {
+            if (m.isEnabled()) m.renderWorld(context);
+        }
+    }
+
     public static void renderHud(GuiGraphics g) {
         for (Module m : MODULES) {
             if (m.isEnabled()) {

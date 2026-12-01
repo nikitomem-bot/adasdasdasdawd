@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 
 /** Базовый класс визуального модуля: имя, включён/выключен, список настроек. */
 public abstract class Module {
@@ -36,4 +37,7 @@ public abstract class Module {
 
     /** Рисование на HUD. Переопределяется в модулях, которым это нужно. */
     public void renderHud(GuiGraphics g) { }
+
+    /** World-space rendering hook. */
+    public void renderWorld(WorldRenderContext context) { }
 }
