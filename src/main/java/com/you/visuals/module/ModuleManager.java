@@ -1,5 +1,6 @@
 package com.you.visuals.module;
 
+import com.you.visuals.module.impl.CombatAuraModule;
 import com.you.visuals.module.impl.HealthHudModule;
 import com.you.visuals.module.impl.HitEffectsModule;
 import com.you.visuals.module.impl.InterfaceModule;
@@ -26,6 +27,7 @@ public final class ModuleManager {
         MODULES.add(viewmodel);
         MODULES.add(new HealthHudModule());
         MODULES.add(new TargetHudModule());
+        MODULES.add(new CombatAuraModule());
         MODULES.add(new HitEffectsModule());
         MODULES.add(new TargetRingModule());
         MODULES.add(ui);
