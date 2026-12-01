@@ -3,7 +3,7 @@ package com.you.visuals.render;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
-/** Мелкие помощники для 2D-отрисовки: «скруглённый» прямоугольник, текст, полоска. */
+/** Помощники для 2D-отрисовки: прямоугольники, текст, полоска, работа с цветом. */
 public final class RenderUtil {
 
     private RenderUtil() { }
@@ -29,5 +29,22 @@ public final class RenderUtil {
         ratio = Math.max(0f, Math.min(1f, ratio));
         g.fill(x, y, x + w, y + h, 0xFF2A2A2E);
         g.fill(x, y, x + Math.round(w * ratio), y + h, color);
+    }
+
+    /** Умножает прозрачность цвета ARGB на mul (0..1). */
+    public static int withAlpha(int argb, float mul) {
+        mul = Math.max(0f, Math.min(1f, mul));
+        int a = (int) (((argb >>> 24) & 0xFF) * mul);
+        return (a << 24) | (argb & 0xFFFFFF);
+    }
+
+    /** Плавный переход между двумя цветами ARGB, t от 0 до 1. */
+    public static int lerp(int c1, int c2, float t) {
+        t = Math.max(0f, Math.min(1f, t));
+        int a = (int) (((c1 >>> 24) & 0xFF) + (((c2 >>> 24) & 0xFF) - ((c1 >>> 24) & 0xFF)) * t);
+        int r = (int) (((c1 >> 16) & 0xFF) + (((c2 >> 16) & 0xFF) - ((c1 >> 16) & 0xFF)) * t);
+        int gr = (int) (((c1 >> 8) & 0xFF) + (((c2 >> 8) & 0xFF) - ((c1 >> 8) & 0xFF)) * t);
+        int b = (int) ((c1 & 0xFF) + ((c2 & 0xFF) - (c1 & 0xFF)) * t);
+        return (a << 24) | (r << 16) | (gr << 8) | b;
     }
 }

@@ -1,6 +1,7 @@
 package com.you.visuals.module;
 
 import com.you.visuals.module.impl.HealthHudModule;
+import com.you.visuals.module.impl.InterfaceModule;
 import com.you.visuals.module.impl.TargetHudModule;
 import com.you.visuals.module.impl.ViewmodelModule;
 import java.util.ArrayList;
@@ -12,19 +13,25 @@ public final class ModuleManager {
 
     private static final List<Module> MODULES = new ArrayList<>();
     private static ViewmodelModule viewmodel;
+    private static InterfaceModule ui;
 
     private ModuleManager() { }
 
     public static void init() {
         viewmodel = new ViewmodelModule();
+        ui = new InterfaceModule();
         MODULES.add(viewmodel);
         MODULES.add(new HealthHudModule());
         MODULES.add(new TargetHudModule());
+        MODULES.add(ui);
     }
 
     public static List<Module> all() { return MODULES; }
 
     public static ViewmodelModule viewmodel() { return viewmodel; }
+
+    /** Настройки внешнего вида меню. */
+    public static InterfaceModule ui() { return ui; }
 
     /** Вызывается каждый кадр HUD: рисуем все включённые модули. */
     public static void renderHud(GuiGraphics g) {

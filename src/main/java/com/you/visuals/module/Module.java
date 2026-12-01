@@ -24,7 +24,10 @@ public abstract class Module {
 
     public String getName() { return name; }
     public boolean isEnabled() { return enabled; }
-    public void toggle() { enabled = !enabled; }
+    public void toggle() { if (canToggle()) enabled = !enabled; }
+
+    /** Можно ли включать/выключать модуль (у настроек меню нельзя). */
+    public boolean canToggle() { return true; }
     public List<Setting> getSettings() { return settings; }
 
     /** Рисование на HUD. Переопределяется в модулях, которым это нужно. */

@@ -3,26 +3,26 @@ package com.you.visuals.gui;
 import com.you.visuals.module.Module;
 import com.you.visuals.module.ModuleManager;
 import com.you.visuals.module.Setting;
+import com.you.visuals.module.impl.InterfaceModule;
 import com.you.visuals.render.RenderUtil;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * Меню настроек (открывается правым Shift, закрывается Esc).
- * Слева список модулей, справа настройки выбранного.
- * Кадр рисуется заново, а области для кликов запоминаются в списке hits;
- * клики и перетаскивание ловим штатными методами экрана.
+ * Меню настроек (правый Shift открывает, Esc закрывает).
+ * Слева список модулей, справа настройки выбранного в две колонки.
+ * Есть плавные анимации: появление, наведение, галочки, ползунки.
+ * Цвета и прозрачность берутся из модуля «Вид меню».
  */
 public class ClickGui extends Screen {
 
-    private static final int W = 380, H = 240;
-    private static final int ACCENT = 0xFFE0383E;
-    private static final int PANEL = 0xF0121214;
-    private static final int CARD = 0xFF1B1B1F;
+    private static final int W = 440, H = 280;
     private static final int TEXT = 0xFFFFFFFF;
     private static final int MUTED = 0xFF9A9AA2;
 
@@ -45,8 +45,13 @@ public class ClickGui extends Screen {
     }
 
     private final List<Hit> hits = new ArrayList<>();
+    private final Map<Object, Float> anims = new HashMap<>();
     private Module selected = ModuleManager.all().get(0);
     private Hit dragging;
+    private float openT = 0f;
+    private long lastNanos = System.nanoTime();
+    private float dt;
+    private float speed = 1f;
 
     public ClickGui() {
         super(Component.literal("Visuals"));
@@ -62,7 +67,6 @@ public class ClickGui extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == 0) {
-            // Перебираем с конца, чтобы верхние области имели приоритет
             for (int i = hits.size() - 1; i >= 0; i--) {
                 Hit h = hits.get(i);
                 if (h.contains(event.x(), event.y())) {
@@ -99,73 +103,153 @@ public class ClickGui extends Screen {
         h.slider.set(h.slider.min + t * (h.slider.max - h.slider.min));
     }
 
+    // ---------- Анимации ----------
+
+    /** Плавно приближает сохранённое значение к target (скорость зависит от настройки). */
+    private float anim(Object key, float target) {
+        float cur = anims.getOrDefault(key, target);
+        cur += (target - cur) * Math.min(1f, dt * speed * 14f);
+        anims.put(key, cur);
+        return cur;
+    }
+
+    private static boolean inside(int mx, int my, int x1, int y1, int x2, int y2) {
+        return mx >= x1 && mx < x2 && my >= y1 && my < y2;
+    }
+
     // ---------- Рисование ----------
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
         hits.clear();
-        int px = (width - W) / 2;
-        int py = (height - H) / 2;
+        InterfaceModule ui = ModuleManager.ui();
 
-        g.fill(0, 0, width, height, 0x70000000);
-        RenderUtil.roundRect(g, px, py, px + W, py + H, PANEL);
-        RenderUtil.text(g, "Visuals", px + 10, py + 8, TEXT);
-        RenderUtil.text(g, "Esc - закрыть", px + W - 80, py + 8, MUTED);
-        g.fill(px, py + 22, px + W, py + 24, ACCENT);
+        long now = System.nanoTime();
+        dt = Math.min(0.1f, (now - lastNanos) / 1_000_000_000f);
+        lastNanos = now;
+        speed = ui.animSpeed.f();
+
+        // Анимация появления: плавное проявление и всплытие снизу
+        openT = Math.min(1f, openT + dt * speed * 4f);
+        float e = 1f - (1f - openT) * (1f - openT) * (1f - openT);
+        int yOff = Math.round((1f - e) * 14f);
+
+        int accent = ui.accent.argb();
+        int panelRgb = ui.panel.argb();
+        int panelCol = RenderUtil.withAlpha(panelRgb, (float) (ui.opacity.value / 100.0) * e);
+        int card = RenderUtil.withAlpha(RenderUtil.lerp(panelRgb, 0xFFFFFFFF, 0.07f), e);
+        int cardHover = RenderUtil.withAlpha(RenderUtil.lerp(panelRgb, 0xFFFFFFFF, 0.16f), e);
+        int off = RenderUtil.withAlpha(RenderUtil.lerp(panelRgb, 0xFFFFFFFF, 0.25f), e);
+        int text = RenderUtil.withAlpha(TEXT, e);
+        int muted = RenderUtil.withAlpha(MUTED, e);
+
+        int h = Math.min(H, height - 10);
+        int px = (width - W) / 2;
+        int py = (height - h) / 2 + yOff;
+
+        // Затемнение фона
+        g.fill(0, 0, width, height, RenderUtil.withAlpha(0xFF000000, (float) (ui.dim.value / 100.0) * e));
+
+        // Панель
+        RenderUtil.roundRect(g, px, py, px + W, py + h, panelCol);
+        RenderUtil.text(g, "Visuals", px + 10, py + 8, text);
+        String hint = "Esc - закрыть";
+        RenderUtil.text(g, hint, px + W - 10 - RenderUtil.textWidth(hint), py + 8, muted);
+        g.fill(px, py + 22, px + W, py + 24, RenderUtil.withAlpha(accent, e));
 
         // --- Левая колонка: модули ---
         int ly = py + 32;
         for (Module m : ModuleManager.all()) {
             boolean sel = m == selected;
-            RenderUtil.roundRect(g, px + 8, ly, px + 122, ly + 20, sel ? 0xFF2A2A30 : CARD);
-            drawCheck(g, px + 13, ly + 5, m.isEnabled());
-            RenderUtil.text(g, m.getName(), px + 32, ly + 6, TEXT);
+            boolean hov = inside(mx, my, px + 8, ly, px + 122, ly + 20);
+            float hv = anim(m, sel ? 1f : (hov ? 0.6f : 0f));
+            int bg = RenderUtil.lerp(card, cardHover, hv);
+            RenderUtil.roundRect(g, px + 8, ly, px + 122, ly + 20, bg);
+            if (sel) g.fill(px + 8, ly + 3, px + 10, ly + 17, RenderUtil.withAlpha(accent, e));
+
+            int nameX = px + 16;
+            if (m.canToggle()) {
+                drawCheck(g, px + 15, ly + 4, anim(m.getName() + "#on", m.isEnabled() ? 1f : 0f), accent, off, text, e);
+                nameX = px + 34;
+            }
+            RenderUtil.text(g, m.getName(), nameX, ly + 6, text);
             hits.add(new Hit(px + 8, ly, px + 122, ly + 20, () -> selected = m, null, 0, 0));
-            hits.add(new Hit(px + 8, ly, px + 30, ly + 20, m::toggle, null, 0, 0));
+            if (m.canToggle()) {
+                hits.add(new Hit(px + 8, ly, px + 32, ly + 20, m::toggle, null, 0, 0));
+            }
             ly += 24;
         }
 
-        // --- Правая часть: настройки выбранного модуля ---
-        int sx = px + 134;
-        int sw = W - 134 - 10;
-        RenderUtil.text(g, selected.getName(), sx, py + 30, ACCENT);
-        int sy = py + 46;
+        // --- Правая часть: настройки выбранного модуля, две колонки ---
+        int areaX = px + 134;
+        int colW = (W - 134 - 10 - 10) / 2;
+        int startY = py + 46;
+        int bottom = py + h - 10;
+        RenderUtil.text(g, selected.getName(), areaX, py + 30, RenderUtil.withAlpha(accent, e));
+
+        int col = 0;
+        int sy = startY;
         for (Setting s : selected.getSettings()) {
-            if (s instanceof Setting.Bool b) {
-                drawCheck(g, sx, sy + 2, b.value);
-                RenderUtil.text(g, b.name, sx + 20, sy + 4, TEXT);
-                hits.add(new Hit(sx, sy, sx + sw, sy + 18, () -> b.value = !b.value, null, 0, 0));
-                sy += 22;
-            } else if (s instanceof Setting.Num n) {
-                RenderUtil.text(g, n.name, sx, sy, TEXT);
-                String v = n.step >= 1 ? String.valueOf((int) n.value) : String.format("%.2f", n.value);
-                RenderUtil.text(g, v, sx + sw - RenderUtil.textWidth(v), sy, MUTED);
-                int ty = sy + 14;
-                float ratio = (float) ((n.value - n.min) / (n.max - n.min));
-                RenderUtil.bar(g, sx, ty, sw, 4, ratio, ACCENT);
-                int hx = sx + Math.round(sw * ratio);
-                g.fill(hx - 2, ty - 3, hx + 2, ty + 7, TEXT);
-                // Область ползунка высокая, чтобы легко попадать
-                hits.add(new Hit(sx - 4, ty - 8, sx + sw + 4, ty + 12, null, n, sx, sw));
-                sy += 30;
-            } else if (s instanceof Setting.Color c) {
-                RenderUtil.text(g, c.name, sx, sy, TEXT);
-                int cx = sx;
-                for (int rgb : Setting.Color.PALETTE) {
-                    g.fill(cx, sy + 12, cx + 16, sy + 28, 0xFF000000 | rgb);
-                    if (rgb == c.rgb) g.fill(cx, sy + 29, cx + 16, sy + 31, TEXT);
-                    final int chosen = rgb;
-                    hits.add(new Hit(cx, sy + 12, cx + 16, sy + 28, () -> c.rgb = chosen, null, 0, 0));
-                    cx += 20;
-                }
-                sy += 38;
+            int rowH = rowHeight(s);
+            if (sy + rowH > bottom && col == 0) {
+                col = 1;
+                sy = startY;
             }
+            int sx = areaX + col * (colW + 10);
+
+            if (s instanceof Setting.Bool b) {
+                drawCheck(g, sx, sy + 2, anim(b, b.value ? 1f : 0f), accent, off, text, e);
+                RenderUtil.text(g, b.name, sx + 18, sy + 4, text);
+                hits.add(new Hit(sx, sy, sx + colW, sy + 18, () -> b.value = !b.value, null, 0, 0));
+            } else if (s instanceof Setting.Num n) {
+                RenderUtil.text(g, n.name, sx, sy, text);
+                String v = n.step >= 1 ? String.valueOf((int) n.value) : String.format("%.2f", n.value);
+                RenderUtil.text(g, v, sx + colW - RenderUtil.textWidth(v), sy + 10, muted);
+                int ty = sy + 14;
+                float target = (float) ((n.value - n.min) / (n.max - n.min));
+                float ratio = anim(n, target);
+                int trackW = colW - 34;
+                RenderUtil.bar(g, sx, ty, trackW, 4, ratio, RenderUtil.withAlpha(accent, e));
+                int hx = sx + Math.round(trackW * ratio);
+                g.fill(hx - 2, ty - 3, hx + 2, ty + 7, text);
+                hits.add(new Hit(sx - 3, ty - 8, sx + trackW + 3, ty + 12, null, n, sx, trackW));
+            } else if (s instanceof Setting.Color c) {
+                RenderUtil.text(g, c.name, sx, sy, text);
+                int cx = sx;
+                for (int rgb : c.palette) {
+                    boolean chosen = rgb == c.rgb;
+                    float sel = anim(c.name + rgb, chosen ? 1f : 0f);
+                    int size = 12 + Math.round(sel * 2f);
+                    g.fill(cx, sy + 12, cx + size, sy + 12 + size, RenderUtil.withAlpha(0xFF000000 | rgb, e));
+                    if (chosen) g.fill(cx, sy + 12 + size + 1, cx + size, sy + 12 + size + 3, text);
+                    final int pick = rgb;
+                    hits.add(new Hit(cx, sy + 12, cx + 14, sy + 28, () -> c.rgb = pick, null, 0, 0));
+                    cx += 16;
+                }
+            } else if (s instanceof Setting.Button btn) {
+                boolean hov = inside(mx, my, sx, sy, sx + colW, sy + 18);
+                float hv = anim(btn, hov ? 1f : 0f);
+                RenderUtil.roundRect(g, sx, sy, sx + colW, sy + 18,
+                        RenderUtil.lerp(card, RenderUtil.withAlpha(accent, e), hv * 0.85f));
+                int tw = RenderUtil.textWidth(btn.name);
+                RenderUtil.text(g, btn.name, sx + (colW - tw) / 2, sy + 5, text);
+                hits.add(new Hit(sx, sy, sx + colW, sy + 18, btn.action, null, 0, 0));
+            }
+            sy += rowH;
         }
     }
 
-    /** Квадратик-галочка. */
-    private void drawCheck(GuiGraphics g, int x, int y, boolean on) {
-        g.fill(x, y, x + 12, y + 12, on ? ACCENT : 0xFF3A3A40);
-        if (on) RenderUtil.text(g, "x", x + 3, y + 2, TEXT);
+    private static int rowHeight(Setting s) {
+        if (s instanceof Setting.Num) return 30;
+        if (s instanceof Setting.Color) return 38;
+        if (s instanceof Setting.Button) return 24;
+        return 22;
+    }
+
+    /** Квадратик-галочка с плавной сменой цвета (t от 0 до 1). */
+    private void drawCheck(GuiGraphics g, int x, int y, float t, int accent, int off, int text, float e) {
+        int col = RenderUtil.lerp(off, RenderUtil.withAlpha(accent, e), t);
+        g.fill(x, y, x + 12, y + 12, col);
+        if (t > 0.5f) RenderUtil.text(g, "x", x + 3, y + 2, text);
     }
 }
