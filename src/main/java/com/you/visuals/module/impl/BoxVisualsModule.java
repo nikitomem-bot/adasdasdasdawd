@@ -6,15 +6,19 @@ import com.you.visuals.module.Module;
 import com.you.visuals.module.Setting;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShapeRenderer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
 
-/** 3D entity boxes. RenderType.lines uses the normal depth-tested world pipeline. */
+/**
+ * 3D entity boxes. RenderTypes.lines() uses the normal depth-tested world pipeline,
+ * so blocks occlude the boxes instead of showing them through walls.
+ */
 public final class BoxVisualsModule extends Module {
     public final Setting.Bool players = add(new Setting.Bool("Игроки", true));
     public final Setting.Bool mobs = add(new Setting.Bool("Мобы", false));
@@ -30,16 +34,15 @@ public final class BoxVisualsModule extends Module {
         Minecraft mc = Minecraft.getInstance();
         if (!isEnabled() || mc.level == null || mc.player == null || context.consumers() == null) return;
 
-        Vec3 camera = context.camera().position();
+        Vec3 camera = mc.gameRenderer.getMainCamera().position();
         double maxDistanceSq = range.value * range.value;
         int rgb = color.rgb;
-        float red = ((rgb >> 16) & 255) / 255.0f;
-        float green = ((rgb >> 8) & 255) / 255.0f;
-        float blue = (rgb & 255) / 255.0f;
-        float alpha = (float) opacity.value;
+        int alpha = Math.round((float) opacity.value * 255.0f);
+        int argb = (alpha << 24) | (rgb & 0xFFFFFF);
 
         PoseStack matrices = context.matrices();
-        VertexConsumer lines = context.consumers().getBuffer(RenderType.lines());
+        VertexConsumer lines = context.consumers().getBuffer(RenderTypes.lines());
+
         matrices.pushPose();
         try {
             for (Entity entity : mc.level.entitiesForRendering()) {
@@ -48,9 +51,16 @@ public final class BoxVisualsModule extends Module {
                 if (!(entity instanceof Player) && !mobs.value) continue;
                 if (mc.player.distanceToSqr(entity) > maxDistanceSq) continue;
 
-                // Move the world-space AABB into camera-relative coordinates.
+                // WorldRenderContext expects camera-relative vertex coordinates.
                 AABB box = entity.getBoundingBox().move(-camera.x, -camera.y, -camera.z);
-                LevelRenderer.renderLineBox(matrices, lines, box, red, green, blue, alpha);
+                ShapeRenderer.renderShape(
+                        matrices,
+                        lines,
+                        Shapes.create(box),
+                        0.0, 0.0, 0.0,
+                        argb,
+                        1.5f
+                );
             }
         } finally {
             matrices.popPose();
