@@ -1,23 +1,19 @@
+
 package com.you.visuals.render;
 
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
-
-/** Выбор вида частиц по названию режима. Обычные частицы мира: за стенами их не видно. */
+/** Presets for the custom geometric effect renderer (not vanilla particles). */
 public final class Fx {
-
     private Fx() { }
-
-    public static final String[] KINDS = {"Цветная пыль", "Звёзды", "Крит", "Огонь", "Искры"};
-
-    public static ParticleOptions make(int kindIndex, int rgb, float size) {
+    public static final String[] KINDS = {
+        "Неоновые осколки", "Гео-кубы", "Зелёные искры", "Красный импульс", "Кристаллы"
+    };
+    public static int tint(int kindIndex, int rgb) {
         return switch (kindIndex) {
-            case 1 -> ParticleTypes.HAPPY_VILLAGER;
-            case 2 -> ParticleTypes.CRIT;
-            case 3 -> ParticleTypes.FLAME;
-            case 4 -> ParticleTypes.END_ROD;
-            default -> new DustParticleOptions(0xFF000000 | rgb, size);
+            case 1 -> 0x42E6D0;
+            case 2 -> 0x55F28A;
+            case 3 -> 0xF04455;
+            case 4 -> 0xB58CFF;
+            default -> rgb;
         };
     }
 }

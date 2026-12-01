@@ -9,6 +9,7 @@ import com.you.visuals.module.impl.InterfaceModule;
 import com.you.visuals.module.impl.TargetHudModule;
 import com.you.visuals.module.impl.TargetRingModule;
 import com.you.visuals.module.impl.ViewmodelModule;
+import com.you.visuals.render.CustomFx;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -50,6 +51,7 @@ public final class ModuleManager {
     /** Каждый клиентский тик: обновляем цель и даём модулям поработать. */
     public static void tick(Minecraft mc) {
         TargetTracker.tick(mc);
+        CustomFx.tick();
         for (Module m : MODULES) {
             if (m.isEnabled()) {
                 m.onTick(mc);
@@ -59,6 +61,7 @@ public final class ModuleManager {
 
     /** Вызывается каждый кадр HUD: рисуем все включённые модули. */
     public static void renderWorld(WorldRenderContext context) {
+        CustomFx.render(context);
         for (Module m : MODULES) {
             if (m.isEnabled()) m.renderWorld(context);
         }
