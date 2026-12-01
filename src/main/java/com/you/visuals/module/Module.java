@@ -2,6 +2,7 @@ package com.you.visuals.module;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
 /** Базовый класс визуального модуля: имя, включён/выключен, список настроек. */
@@ -29,6 +30,9 @@ public abstract class Module {
     /** Можно ли включать/выключать модуль (у настроек меню нельзя). */
     public boolean canToggle() { return true; }
     public List<Setting> getSettings() { return settings; }
+
+    /** Вызывается каждый клиентский тик, пока модуль включён. */
+    public void onTick(Minecraft mc) { }
 
     /** Рисование на HUD. Переопределяется в модулях, которым это нужно. */
     public void renderHud(GuiGraphics g) { }

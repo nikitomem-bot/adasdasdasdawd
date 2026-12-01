@@ -226,6 +226,14 @@ public class ClickGui extends Screen {
                     hits.add(new Hit(cx, sy + 12, cx + 14, sy + 28, () -> c.rgb = pick, null, 0, 0));
                     cx += 16;
                 }
+            } else if (s instanceof Setting.Mode mode) {
+                boolean hov = inside(mx, my, sx, sy, sx + colW, sy + 18);
+                float hv = anim(mode, hov ? 1f : 0f);
+                RenderUtil.roundRect(g, sx, sy, sx + colW, sy + 18, RenderUtil.lerp(card, cardHover, hv));
+                String label = mode.name + ": " + mode.current();
+                int tw = RenderUtil.textWidth(label);
+                RenderUtil.text(g, label, sx + Math.max(4, (colW - tw) / 2), sy + 5, text);
+                hits.add(new Hit(sx, sy, sx + colW, sy + 18, mode::next, null, 0, 0));
             } else if (s instanceof Setting.Button btn) {
                 boolean hov = inside(mx, my, sx, sy, sx + colW, sy + 18);
                 float hv = anim(btn, hov ? 1f : 0f);
@@ -242,7 +250,7 @@ public class ClickGui extends Screen {
     private static int rowHeight(Setting s) {
         if (s instanceof Setting.Num) return 30;
         if (s instanceof Setting.Color) return 38;
-        if (s instanceof Setting.Button) return 24;
+        if (s instanceof Setting.Button || s instanceof Setting.Mode) return 24;
         return 22;
     }
 

@@ -43,6 +43,7 @@ public class VisualsClient implements ClientModInitializer {
 
         // 3. Каждый тик проверяем нажатие клавиши и открываем меню
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            ModuleManager.tick(client);
             while (openMenuKey.consumeClick()) {
                 if (client.screen == null) {
                     client.setScreen(new ClickGui());

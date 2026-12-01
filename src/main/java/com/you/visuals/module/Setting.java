@@ -83,4 +83,24 @@ public abstract class Setting {
             this.action = action;
         }
     }
+
+    /** Выбор одного варианта из списка (клик переключает на следующий). */
+    public static class Mode extends Setting {
+        public final String[] options;
+        public int index;
+
+        public Mode(String name, int index, String... options) {
+            super(name);
+            this.index = index;
+            this.options = options;
+        }
+
+        public String current() {
+            return options[index];
+        }
+
+        public void next() {
+            index = (index + 1) % options.length;
+        }
+    }
 }

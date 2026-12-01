@@ -2,6 +2,7 @@ package com.you.visuals.module.impl;
 
 import com.you.visuals.module.Module;
 import com.you.visuals.module.Setting;
+import com.you.visuals.module.TargetTracker;
 import com.you.visuals.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,9 +16,6 @@ public class TargetHudModule extends Module {
     public final Setting.Num offY = add(new Setting.Num("Сдвиг от центра Y", 30, -200, 200, 1));
     public final Setting.Num holdSec = add(new Setting.Num("Держать после взгляда (сек)", 3, 0, 10, 1));
 
-    private LivingEntity target;
-    private long lastSeen;
-
     public TargetHudModule() {
         super("Target HUD", true);
     }
@@ -26,17 +24,8 @@ public class TargetHudModule extends Module {
     public void renderHud(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
-
-        // Цель = существо под прицелом; запоминаем на несколько секунд
-        if (mc.crosshairPickEntity instanceof LivingEntity le && le != mc.player) {
-            target = le;
-            lastSeen = System.currentTimeMillis();
-        }
-        if (target == null || !target.isAlive()
-                || System.currentTimeMillis() - lastSeen > holdSec.value * 1000) {
-            target = null;
-            return;
-        }
+        LivingEntity target = TargetTracker.get(holdSec.value);
+        if (target == null) return;
 
         int w = 120;
         int x = g.guiWidth() / 2 + (int) offX.value;
