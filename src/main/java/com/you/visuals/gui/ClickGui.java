@@ -22,7 +22,7 @@ import net.minecraft.network.chat.Component;
  */
 public class ClickGui extends Screen {
 
-    private static final int W = 440, H = 280;
+    private static final int W = 500, H = 300;
     private static final int TEXT = 0xFFFFFFFF;
     private static final int MUTED = 0xFF9A9AA2;
 
@@ -150,15 +150,22 @@ public class ClickGui extends Screen {
         // Затемнение фона
         g.fill(0, 0, width, height, RenderUtil.withAlpha(0xFF000000, (float) (ui.dim.value / 100.0) * e));
 
-        // Панель
+        // Панель: тонкая рамка, отдельная шапка и подложка навигации.
+        RenderUtil.roundRect(g, px - 1, py - 1, px + W + 1, py + h + 1,
+                RenderUtil.withAlpha(accent, 0.30f * e));
         RenderUtil.roundRect(g, px, py, px + W, py + h, panelCol);
-        RenderUtil.text(g, "Visuals", px + 10, py + 8, text);
-        String hint = "Esc - закрыть";
-        RenderUtil.text(g, hint, px + W - 10 - RenderUtil.textWidth(hint), py + 8, muted);
-        g.fill(px, py + 22, px + W, py + 24, RenderUtil.withAlpha(accent, e));
+        RenderUtil.text(g, "VISUALS", px + 12, py + 7, text);
+        RenderUtil.text(g, "CLIENT  /  SETTINGS", px + 76, py + 8, muted);
+        String hint = "RSHIFT  ·  ESC";
+        RenderUtil.text(g, hint, px + W - 12 - RenderUtil.textWidth(hint), py + 8, muted);
+        g.fill(px + 1, py + 22, px + W - 1, py + 24, RenderUtil.withAlpha(accent, e));
+
+        int sidebarTop = py + 29;
+        RenderUtil.roundRect(g, px + 6, sidebarTop, px + 128, py + h - 7, card);
+        RenderUtil.text(g, "MODULES", px + 14, py + 33, muted);
 
         // --- Левая колонка: модули ---
-        int ly = py + 32;
+        int ly = py + 49;
         for (Module m : ModuleManager.all()) {
             boolean sel = m == selected;
             boolean hov = inside(mx, my, px + 8, ly, px + 122, ly + 20);
@@ -181,11 +188,16 @@ public class ClickGui extends Screen {
         }
 
         // --- Правая часть: настройки выбранного модуля, две колонки ---
-        int areaX = px + 134;
-        int colW = (W - 134 - 10 - 10) / 2;
-        int startY = py + 46;
+        int areaX = px + 142;
+        int colW = (W - 142 - 18 - 10) / 2;
+        int startY = py + 57;
         int bottom = py + h - 10;
-        RenderUtil.text(g, selected.getName(), areaX, py + 30, RenderUtil.withAlpha(accent, e));
+        RenderUtil.text(g, selected.getName(), areaX, py + 34, RenderUtil.withAlpha(accent, e));
+        String status = selected.isEnabled() ? "ENABLED" : "DISABLED";
+        int statusColor = selected.isEnabled() ? 0xFF75D69A : muted;
+        RenderUtil.text(g, status, px + W - 18 - RenderUtil.textWidth(status), py + 34,
+                RenderUtil.withAlpha(statusColor, e));
+        g.fill(areaX, py + 49, px + W - 12, py + 50, RenderUtil.withAlpha(0xFFFFFFFF, 0.10f * e));
 
         int col = 0;
         int sy = startY;
