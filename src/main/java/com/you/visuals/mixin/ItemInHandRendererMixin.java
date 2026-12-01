@@ -1,0 +1,27 @@
+package com.you.visuals.mixin;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.you.visuals.module.ModuleManager;
+import com.you.visuals.module.impl.ViewmodelModule;
+import net.minecraft.client.renderer.ItemInHandRenderer;
+import net.minecraft.world.entity.HumanoidArm;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Миксин в отрисовку предмета в руке от первого лица.
+ * После штатного сдвига предмета добавляем свой (модуль «Руки и меч»).
+ */
+@Mixin(ItemInHandRenderer.class)
+public class ItemInHandRendererMixin {
+
+    @Inject(method = "applyItemArmTransform", at = @At("TAIL"))
+    private void visuals$viewmodel(PoseStack poseStack, HumanoidArm arm, float equipProgress, CallbackInfo ci) {
+        ViewmodelModule vm = ModuleManager.viewmodel();
+        if (vm != null && vm.isEnabled()) {
+            vm.apply(poseStack, arm == HumanoidArm.RIGHT ? 1f : -1f);
+        }
+    }
+}
