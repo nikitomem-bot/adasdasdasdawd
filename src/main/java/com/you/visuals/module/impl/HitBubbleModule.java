@@ -10,6 +10,7 @@ import net.minecraft.world.entity.LivingEntity;
 public class HitBubbleModule extends Module {
 
     public final Setting.Color color = add(new Setting.Color("Цвет", 0xF28C28));
+    public final Setting.Num opacity = add(new Setting.Num("Прозрачность %", 100, 10, 100, 5));
     public final Setting.Num grow = add(new Setting.Num("Насколько раздувается", 1.5, 0.5, 3, 0.1));
     public final Setting.Num duration = add(new Setting.Num("Длительность (сек)", 0.6, 0.3, 1.5, 0.1));
 

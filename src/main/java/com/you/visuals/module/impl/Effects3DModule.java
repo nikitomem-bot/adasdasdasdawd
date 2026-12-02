@@ -11,6 +11,7 @@ import com.you.visuals.module.Setting;
 public class Effects3DModule extends Module {
 
     public final Setting.Color color = add(new Setting.Color("Цвет", 0x55C24A));
+    public final Setting.Num opacity = add(new Setting.Num("Прозрачность %", 100, 10, 100, 5));
     public final Setting.Num brightness = add(new Setting.Num("Яркость", 0.9, 0.3, 1, 0.1));
     public final Setting.Num radius = add(new Setting.Num("Размер", 1, 0.6, 1.8, 0.1));
     public final Setting.Num speed = add(new Setting.Num("Скорость", 3, 1, 8, 1));

@@ -3,7 +3,7 @@ package com.you.visuals.module;
 /** Базовый класс настройки модуля: галочка, число (ползунок), цвет, кнопка. */
 public abstract class Setting {
 
-    public final String name;
+    public String name;
 
     protected Setting(String name) {
         this.name = name;
@@ -86,7 +86,7 @@ public abstract class Setting {
 
     /** Выбор одного варианта из списка (клик переключает на следующий). */
     public static class Mode extends Setting {
-        public final String[] options;
+        public String[] options;
         public int index;
 
         public Mode(String name, int index, String... options) {

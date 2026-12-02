@@ -7,7 +7,7 @@ import com.you.visuals.module.Setting;
 public class HitColorModule extends Module {
 
     public final Setting.Color color = add(new Setting.Color("Цвет", 0xE0383E));
-    public final Setting.Num intensity = add(new Setting.Num("Яркость %", 45, 15, 90, 5));
+    public final Setting.Num intensity = add(new Setting.Num("Прозрачность %", 45, 10, 90, 5));
 
     public HitColorModule() {
         super("Hit Color", false, "Эффекты");

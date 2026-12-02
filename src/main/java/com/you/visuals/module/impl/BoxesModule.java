@@ -15,6 +15,7 @@ public class BoxesModule extends Module {
     public final Setting.Bool fill = add(new Setting.Bool("Заливка", true));
     public final Setting.Num fillAlpha = add(new Setting.Num("Прозрачность заливки %", 22, 5, 70, 1));
     public final Setting.Bool outline = add(new Setting.Bool("Обводка", true));
+    public final Setting.Num outlineAlpha = add(new Setting.Num("Прозрачность обводки %", 95, 10, 100, 5));
     public final Setting.Num thick = add(new Setting.Num("Толщина линий", 0.02, 0.01, 0.06, 0.01));
     public final Setting.Bool eyeLine = add(new Setting.Bool("Линия взгляда", true));
     public final Setting.Bool hitRed = add(new Setting.Bool("Красный при уроне", true));

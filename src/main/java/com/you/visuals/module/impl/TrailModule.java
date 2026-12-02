@@ -11,6 +11,7 @@ public class TrailModule extends Module {
 
     public final Setting.Color color = add(new Setting.Color("Цвет", 0xA855F7));
     public final Setting.Bool rainbow = add(new Setting.Bool("Радуга", false));
+    public final Setting.Num opacity = add(new Setting.Num("Прозрачность %", 100, 10, 100, 5));
     public final Setting.Num length = add(new Setting.Num("Длина следа", 20, 6, 40, 2));
     public final Setting.Num width = add(new Setting.Num("Ширина", 0.25, 0.1, 0.6, 0.05));
     public final Setting.Num height = add(new Setting.Num("Высота", 0.2, 0.05, 0.8, 0.05));

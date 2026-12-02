@@ -5,7 +5,8 @@
   "client": [
     "ItemInHandRendererMixin",
     "LivingEntityMixin",
-    "SkyRendererMixin"
+    "SkyRendererMixin",
+    "ScreenEffectRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

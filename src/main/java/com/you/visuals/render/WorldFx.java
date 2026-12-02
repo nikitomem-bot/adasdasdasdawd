@@ -105,7 +105,7 @@ public final class WorldFx {
         double holdMs = m.hold.value * 1000;
         float fadeIn = (float) Math.min(1.0, (now - CombatState.startMs()) / 250.0);
         float fadeOut = (float) Math.min(1.0, (holdMs - (now - CombatState.lastActivityMs())) / 500.0);
-        float k = Math.max(0f, Math.min(fadeIn, fadeOut)) * m.brightness.f();
+        float k = Math.max(0f, Math.min(fadeIn, fadeOut)) * m.brightness.f() * (float) (m.opacity.value / 100.0);
         if (k <= 0.01f) return;
 
         PoseStack matrices = context.matrices();
@@ -207,7 +207,7 @@ public final class WorldFx {
             float oy = (float) (circle[1] - cam.y) + 0.03f;
             float oz = (float) (circle[2] - cam.z);
             float radius = (float) jc.size.value * (0.2f + 0.8f * t);
-            float a = (1f - t) * 0.9f;
+            float a = (1f - t) * 0.9f * (float) (jc.opacity.value / 100.0);
             disk(mat, ox, oy, oz, radius, 36, c[0], c[1], c[2], a * 0.18f);
             ring(mat, ox, oy, oz, radius, 0.07f, 0.03f, 48, 0, false, c[0], c[1], c[2], a);
             ring(mat, ox, oy, oz, radius * 0.7f, 0.04f, 0.02f, 40, 0, false, 1f, 1f, 1f, a * 0.7f);
@@ -228,7 +228,7 @@ public final class WorldFx {
             double[] p0 = pts.get(i - 1), p1 = pts.get(i);
             float f = i / (float) (n - 1);
             float[] c = tr.rainbow.value ? hsv((float) (time * 0.3 + f * 0.6)) : rgb(tr.color.rgb);
-            float a = f * 0.85f;
+            float a = f * 0.85f * (float) (tr.opacity.value / 100.0);
             float x0 = (float) (p0[0] - cam.x), y0 = (float) (p0[1] - cam.y) + 0.04f, z0 = (float) (p0[2] - cam.z);
             float x1 = (float) (p1[0] - cam.x), y1 = (float) (p1[1] - cam.y) + 0.04f, z1 = (float) (p1[2] - cam.z);
             float dx = x1 - x0, dz = z1 - z0;
@@ -270,7 +270,7 @@ public final class WorldFx {
         float cx = (float) (hb.cx - cam.x), cy = (float) (hb.cy - cam.y), cz = (float) (hb.cz - cam.z);
         float radius = (float) (hb.baseRadius * (1.0 + hb.grow.value * t));
         float[] c = rgb(hb.color.rgb);
-        float a = (1f - t) * 0.9f;
+        float a = (1f - t) * 0.9f * (float) (hb.opacity.value / 100.0);
         int lat = 8;
         for (int i = 1; i < lat; i++) {
             double phi = -Math.PI / 2 + Math.PI * i / lat;
@@ -322,7 +322,7 @@ public final class WorldFx {
                 solidBox(mat, x1, y1, z1, x2, y2, z2, r, g, b, (float) (bx.fillAlpha.value / 100.0));
             }
             if (bx.outline.value) {
-                edges(mat, x1, y1, z1, x2, y2, z2, (float) bx.thick.value, r, g, b, 0.95f);
+                edges(mat, x1, y1, z1, x2, y2, z2, (float) bx.thick.value, r, g, b, (float) (bx.outlineAlpha.value / 100.0));
             }
             if (bx.eyeLine.value) {
                 // красная полоска на уровне глаз и линия, куда смотрит существо

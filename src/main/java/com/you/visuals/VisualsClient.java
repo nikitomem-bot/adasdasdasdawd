@@ -1,6 +1,7 @@
 package com.you.visuals;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.you.visuals.config.ConfigManager;
 import com.you.visuals.gui.ClickGui;
 import com.you.visuals.module.ModuleManager;
 import com.you.visuals.render.WorldFx;
@@ -32,6 +33,7 @@ public class VisualsClient implements ClientModInitializer {
         // 1. Создаём все модули (HUD, Target HUD, Viewmodel)
         ModuleManager.init();
         Greeting.init();
+        ConfigManager.load("default"); // подхватываем сохранённые настройки
         WorldFx.init();
 
         // 2. Клавиша меню: правый Shift по умолчанию

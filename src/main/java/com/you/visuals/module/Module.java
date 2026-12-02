@@ -29,6 +29,10 @@ public abstract class Module {
     public String getCategory() { return category; }
     public boolean isEnabled() { return enabled; }
     public void toggle() { if (canToggle()) enabled = !enabled; }
+    public void setEnabled(boolean on) { if (canToggle()) enabled = on; }
+
+    /** Сохранять ли настройки этого модуля в конфиг (у служебных разделов нет). */
+    public boolean persistent() { return true; }
 
     /** Можно ли включать/выключать модуль (у настроек меню нельзя). */
     public boolean canToggle() { return true; }

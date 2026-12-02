@@ -1,5 +1,6 @@
 package com.you.visuals.gui;
 
+import com.you.visuals.config.ConfigManager;
 import com.you.visuals.module.Module;
 import com.you.visuals.module.ModuleManager;
 import com.you.visuals.module.Setting;
@@ -56,6 +57,13 @@ public class ClickGui extends Screen {
 
     public ClickGui() {
         super(Component.literal("Visuals"));
+    }
+
+    /** При закрытии меню автоматически сохраняем текущие настройки в конфиг default. */
+    @Override
+    public void removed() {
+        super.removed();
+        ConfigManager.save("default");
     }
 
     @Override
@@ -135,8 +143,8 @@ public class ClickGui extends Screen {
         float e = 1f - (1f - openT) * (1f - openT) * (1f - openT);
         int yOff = Math.round((1f - e) * 14f);
 
-        int accent = ui.accent.argb();
-        int panelRgb = ui.panel.argb();
+        int accent = ui.accentArgb();
+        int panelRgb = ui.panelArgb();
         int panelCol = RenderUtil.withAlpha(panelRgb, (float) (ui.opacity.value / 100.0) * e);
         int card = RenderUtil.withAlpha(RenderUtil.lerp(panelRgb, 0xFFFFFFFF, 0.07f), e);
         int cardHover = RenderUtil.withAlpha(RenderUtil.lerp(panelRgb, 0xFFFFFFFF, 0.16f), e);
@@ -156,7 +164,7 @@ public class ClickGui extends Screen {
         RenderUtil.text(g, "Visuals", px + 10, py + 8, text);
         String hint = "Esc - закрыть";
         RenderUtil.text(g, hint, px + W - 10 - RenderUtil.textWidth(hint), py + 8, muted);
-        g.fill(px, py + 22, px + W, py + 24, RenderUtil.withAlpha(accent, e));
+        if (ui.headerLine.value) g.fill(px, py + 22, px + W, py + 24, RenderUtil.withAlpha(accent, e));
 
         // --- Вкладки-разделы ---
         int tx = px + 10;

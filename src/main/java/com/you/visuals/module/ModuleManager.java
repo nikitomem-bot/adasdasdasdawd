@@ -2,8 +2,10 @@ package com.you.visuals.module;
 
 import com.you.visuals.module.impl.BoxesModule;
 import com.you.visuals.module.impl.CombatAuraModule;
+import com.you.visuals.module.impl.ConfigsModule;
 import com.you.visuals.module.impl.Effects3DModule;
 import com.you.visuals.module.impl.EffectsHudModule;
+import com.you.visuals.module.impl.FireModule;
 import com.you.visuals.module.impl.HealthHudModule;
 import com.you.visuals.module.impl.HitBubbleModule;
 import com.you.visuals.module.impl.HitColorModule;
@@ -11,6 +13,7 @@ import com.you.visuals.module.impl.HitSoundsModule;
 import com.you.visuals.module.impl.InfoHudModule;
 import com.you.visuals.module.impl.InterfaceModule;
 import com.you.visuals.module.impl.JumpCirclesModule;
+import com.you.visuals.module.impl.ResourcePacksModule;
 import com.you.visuals.module.impl.SkyModule;
 import com.you.visuals.module.impl.TargetHudModule;
 import com.you.visuals.module.impl.TrailModule;
@@ -30,6 +33,7 @@ public final class ModuleManager {
     private static Effects3DModule fx;
     private static SkyModule sky;
     private static BoxesModule boxes;
+    private static FireModule fire;
     private static JumpCirclesModule jump;
     private static TrailModule trail;
     private static HitColorModule hitColor;
@@ -43,11 +47,13 @@ public final class ModuleManager {
         fx = new Effects3DModule();
         sky = new SkyModule();
         boxes = new BoxesModule();
+        fire = new FireModule();
         jump = new JumpCirclesModule();
         trail = new TrailModule();
         hitColor = new HitColorModule();
         hitBubble = new HitBubbleModule();
         MODULES.add(viewmodel);
+        MODULES.add(fire);
         MODULES.add(new HealthHudModule());
         MODULES.add(new TargetHudModule());
         MODULES.add(new EffectsHudModule());
@@ -61,6 +67,8 @@ public final class ModuleManager {
         MODULES.add(hitBubble);
         MODULES.add(new CombatAuraModule());
         MODULES.add(sky);
+        MODULES.add(new ConfigsModule());
+        MODULES.add(new ResourcePacksModule());
         MODULES.add(ui);
     }
 
@@ -75,6 +83,8 @@ public final class ModuleManager {
     public static TrailModule trail() { return trail; }
     public static HitColorModule hitColor() { return hitColor; }
     public static HitBubbleModule hitBubble() { return hitBubble; }
+
+    public static FireModule fire() { return fire; }
 
     /** Боксы вокруг существ. */
     public static BoxesModule boxes() { return boxes; }
