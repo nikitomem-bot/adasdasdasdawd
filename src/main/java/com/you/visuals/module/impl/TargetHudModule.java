@@ -17,7 +17,7 @@ public class TargetHudModule extends Module {
     public final Setting.Num holdSec = add(new Setting.Num("Держать после взгляда (сек)", 3, 0, 10, 1));
 
     public TargetHudModule() {
-        super("Target HUD", true);
+        super("Target HUD", true, "HUD");
     }
 
     @Override

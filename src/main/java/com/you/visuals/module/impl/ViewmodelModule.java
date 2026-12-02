@@ -22,7 +22,7 @@ public class ViewmodelModule extends Module {
     public final Setting.Num swingSmooth = add(new Setting.Num("Плавность взмаха", 0, 0, 1, 0.05));
 
     public ViewmodelModule() {
-        super("Руки и меч", false);
+        super("Руки и меч", false, "Руки");
         add(new Setting.Button("Пресет: низко, наклон", () -> preset(0.12, -0.20, -0.15, 0.9, 10, -15, 20)));
         add(new Setting.Button("Пресет: как в 1.8", () -> preset(0.05, -0.10, 0, 0.85, 0, 0, 0)));
         add(new Setting.Button("Сбросить", () -> preset(0, 0, 0, 1, 0, 0, 0)));

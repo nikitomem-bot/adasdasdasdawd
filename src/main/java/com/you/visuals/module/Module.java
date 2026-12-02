@@ -4,17 +4,18 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 
 /** Базовый класс визуального модуля: имя, включён/выключен, список настроек. */
 public abstract class Module {
 
     private final String name;
+    private final String category;
     private boolean enabled;
     private final List<Setting> settings = new ArrayList<>();
 
-    protected Module(String name, boolean enabledByDefault) {
+    protected Module(String name, boolean enabledByDefault, String category) {
         this.name = name;
+        this.category = category;
         this.enabled = enabledByDefault;
     }
 
@@ -25,6 +26,7 @@ public abstract class Module {
     }
 
     public String getName() { return name; }
+    public String getCategory() { return category; }
     public boolean isEnabled() { return enabled; }
     public void toggle() { if (canToggle()) enabled = !enabled; }
 
@@ -37,7 +39,4 @@ public abstract class Module {
 
     /** Рисование на HUD. Переопределяется в модулях, которым это нужно. */
     public void renderHud(GuiGraphics g) { }
-
-    /** World-space rendering hook. */
-    public void renderWorld(WorldRenderContext context) { }
 }

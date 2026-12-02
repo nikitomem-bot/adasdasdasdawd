@@ -13,7 +13,7 @@ public class InterfaceModule extends Module {
     public final Setting.Num animSpeed = add(new Setting.Num("Скорость анимаций", 1, 0.5, 3, 0.25));
 
     public InterfaceModule() {
-        super("Вид меню", true);
+        super("Вид меню", true, "Меню");
     }
 
     @Override

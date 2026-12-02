@@ -16,7 +16,7 @@ public class HealthHudModule extends Module {
     public final Setting.Bool showArmor = add(new Setting.Bool("Показывать броню", true));
 
     public HealthHudModule() {
-        super("HUD здоровья", true);
+        super("HUD здоровья", true, "HUD");
     }
 
     @Override
