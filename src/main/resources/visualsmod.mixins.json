@@ -7,6 +7,7 @@
     "LivingEntityMixin",
     "SkyRendererMixin",
     "ScreenEffectRendererMixin",
+    "MinecraftMixin",
     "GuiMixin"
   ],
   "injectors": {

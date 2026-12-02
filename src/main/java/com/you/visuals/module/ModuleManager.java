@@ -19,6 +19,7 @@ import com.you.visuals.module.impl.InfoHudModule;
 import com.you.visuals.module.impl.InterfaceModule;
 import com.you.visuals.module.impl.JumpCirclesModule;
 import com.you.visuals.module.impl.KeystrokesModule;
+import com.you.visuals.module.impl.MainMenuModule;
 import com.you.visuals.module.impl.OrbitFxModule;
 import com.you.visuals.module.impl.ResourcePacksModule;
 import com.you.visuals.module.impl.SkyModule;
@@ -51,6 +52,7 @@ public final class ModuleManager {
     private static CrosshairModule crosshair;
     private static SkyModule sky;
     private static InterfaceModule ui;
+    private static MainMenuModule mainMenu;
 
     private ModuleManager() { }
 
@@ -69,6 +71,7 @@ public final class ModuleManager {
         crosshair = new CrosshairModule();
         sky = new SkyModule();
         ui = new InterfaceModule();
+        mainMenu = new MainMenuModule();
 
         // Руки
         MODULES.add(viewmodel);
@@ -101,6 +104,7 @@ public final class ModuleManager {
         MODULES.add(new ConfigsModule());
         MODULES.add(new ResourcePacksModule());
         MODULES.add(ui);
+        MODULES.add(mainMenu);
     }
 
     public static List<Module> all() { return MODULES; }
@@ -117,6 +121,8 @@ public final class ModuleManager {
     public static HitBubbleModule hitBubble() { return hitBubble; }
     public static CrosshairModule crosshair() { return crosshair; }
     public static SkyModule sky() { return sky; }
+
+    public static MainMenuModule mainMenu() { return mainMenu; }
 
     /** Настройки внешнего вида меню. */
     public static InterfaceModule ui() { return ui; }
