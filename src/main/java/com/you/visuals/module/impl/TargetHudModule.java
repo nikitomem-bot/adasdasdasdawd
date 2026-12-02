@@ -33,6 +33,8 @@ public class TargetHudModule extends Module {
 
         RenderUtil.roundRect(g, x, y, x + w, y + 34, 0xC0121214);
         RenderUtil.text(g, target.getName().getString(), x + 6, y + 6, 0xFFFFFFFF);
+        String dist = String.format("%.1f m", mc.player.distanceTo(target));
+        RenderUtil.text(g, dist, x + w - 6 - RenderUtil.textWidth(dist), y + 6, 0xFFB0B0B8);
         float hp = target.getHealth();
         float max = Math.max(1f, target.getMaxHealth());
         RenderUtil.bar(g, x + 6, y + 18, w - 12, 5, hp / max, color.argb());

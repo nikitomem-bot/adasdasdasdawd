@@ -6,7 +6,8 @@
     "ItemInHandRendererMixin",
     "LivingEntityMixin",
     "SkyRendererMixin",
-    "ScreenEffectRendererMixin"
+    "ScreenEffectRendererMixin",
+    "GuiMixin"
   ],
   "injectors": {
     "defaultRequire": 1

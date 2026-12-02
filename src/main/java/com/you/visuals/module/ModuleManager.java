@@ -2,13 +2,27 @@ package com.you.visuals.module;
 
 import com.you.visuals.module.impl.BoxesModule;
 import com.you.visuals.module.impl.CombatAuraModule;
+import com.you.visuals.module.impl.CpsModule;
+import com.you.visuals.module.impl.CrosshairModule;
+import com.you.visuals.module.impl.DeathEffectsModule;
+import com.you.visuals.module.impl.DamageNumbersModule;
 import com.you.visuals.module.impl.ConfigsModule;
+import com.you.visuals.module.impl.CpsModule;
+import com.you.visuals.module.impl.CrosshairModule;
+import com.you.visuals.module.impl.DeathEffectsModule;
+import com.you.visuals.module.impl.DamageNumbersModule;
+import com.you.visuals.module.impl.HitMarkerModule;
+import com.you.visuals.module.impl.KeystrokesModule;
+import com.you.visuals.module.impl.OrbitFxModule;
 import com.you.visuals.module.impl.Effects3DModule;
 import com.you.visuals.module.impl.EffectsHudModule;
 import com.you.visuals.module.impl.FireModule;
 import com.you.visuals.module.impl.HealthHudModule;
 import com.you.visuals.module.impl.HitBubbleModule;
 import com.you.visuals.module.impl.HitColorModule;
+import com.you.visuals.module.impl.HitMarkerModule;
+import com.you.visuals.module.impl.KeystrokesModule;
+import com.you.visuals.module.impl.OrbitFxModule;
 import com.you.visuals.module.impl.HitSoundsModule;
 import com.you.visuals.module.impl.InfoHudModule;
 import com.you.visuals.module.impl.InterfaceModule;
@@ -34,6 +48,10 @@ public final class ModuleManager {
     private static SkyModule sky;
     private static BoxesModule boxes;
     private static FireModule fire;
+    private static CrosshairModule crosshair;
+    private static OrbitFxModule orbit;
+    private static DeathEffectsModule death;
+    private static CrosshairModule crosshair;
     private static JumpCirclesModule jump;
     private static TrailModule trail;
     private static HitColorModule hitColor;
@@ -48,6 +66,10 @@ public final class ModuleManager {
         sky = new SkyModule();
         boxes = new BoxesModule();
         fire = new FireModule();
+        crosshair = new CrosshairModule();
+        orbit = new OrbitFxModule();
+        death = new DeathEffectsModule();
+        crosshair = new CrosshairModule();
         jump = new JumpCirclesModule();
         trail = new TrailModule();
         hitColor = new HitColorModule();
@@ -58,13 +80,25 @@ public final class ModuleManager {
         MODULES.add(new TargetHudModule());
         MODULES.add(new EffectsHudModule());
         MODULES.add(new InfoHudModule());
+        MODULES.add(new KeystrokesModule());
+        MODULES.add(new CpsModule());
+        MODULES.add(crosshair);
+        MODULES.add(new HitMarkerModule());
+        MODULES.add(new DamageNumbersModule());
+        MODULES.add(new KeystrokesModule());
+        MODULES.add(new CpsModule());
+        MODULES.add(crosshair);
         MODULES.add(new HitSoundsModule());
         MODULES.add(fx);
         MODULES.add(boxes);
+        MODULES.add(orbit);
+        MODULES.add(death);
         MODULES.add(jump);
         MODULES.add(trail);
         MODULES.add(hitColor);
         MODULES.add(hitBubble);
+        MODULES.add(new HitMarkerModule());
+        MODULES.add(new DamageNumbersModule());
         MODULES.add(new CombatAuraModule());
         MODULES.add(sky);
         MODULES.add(new ConfigsModule());
@@ -85,6 +119,10 @@ public final class ModuleManager {
     public static HitBubbleModule hitBubble() { return hitBubble; }
 
     public static FireModule fire() { return fire; }
+    public static CrosshairModule crosshair() { return crosshair; }
+    public static OrbitFxModule orbit() { return orbit; }
+    public static DeathEffectsModule death() { return death; }
+    public static CrosshairModule crosshair() { return crosshair; }
 
     /** Боксы вокруг существ. */
     public static BoxesModule boxes() { return boxes; }
@@ -105,6 +143,7 @@ public final class ModuleManager {
     /** Каждый клиентский тик: обновляем цель и даём модулям поработать. */
     public static void tick(Minecraft mc) {
         TargetTracker.tick(mc);
+        ClickTracker.tick(mc);
         CombatState.tick(mc);
         for (Module m : MODULES) {
             if (m.isEnabled()) {

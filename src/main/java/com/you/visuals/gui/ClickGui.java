@@ -182,27 +182,32 @@ public class ClickGui extends Screen {
         }
 
         // --- Левая колонка: модули выбранного раздела ---
+        // Если в разделе много модулей, строки списка делаем компактнее, чтобы всё влезло
+        int count = 0;
+        for (Module mm : ModuleManager.all()) if (mm.getCategory().equals(category)) count++;
+        int step = Math.max(17, Math.min(24, (h - 62) / Math.max(1, count)));
+        int itemH = step - 4;
         int ly = py + 54;
         for (Module m : ModuleManager.all()) {
             if (!m.getCategory().equals(category)) continue;
             boolean sel = m == selected;
-            boolean hov = inside(mx, my, px + 8, ly, px + 122, ly + 20);
+            boolean hov = inside(mx, my, px + 8, ly, px + 122, ly + itemH);
             float hv = anim(m, sel ? 1f : (hov ? 0.6f : 0f));
             int bg = RenderUtil.lerp(card, cardHover, hv);
-            RenderUtil.roundRect(g, px + 8, ly, px + 122, ly + 20, bg);
-            if (sel) g.fill(px + 8, ly + 3, px + 10, ly + 17, RenderUtil.withAlpha(accent, e));
+            RenderUtil.roundRect(g, px + 8, ly, px + 122, ly + itemH, bg);
+            if (sel) g.fill(px + 8, ly + 2, px + 10, ly + itemH - 2, RenderUtil.withAlpha(accent, e));
 
             int nameX = px + 16;
             if (m.canToggle()) {
-                drawCheck(g, px + 15, ly + 4, anim(m.getName() + "#on", m.isEnabled() ? 1f : 0f), accent, off, text, e);
+                drawCheck(g, px + 15, ly + (itemH - 12) / 2, anim(m.getName() + "#on", m.isEnabled() ? 1f : 0f), accent, off, text, e);
                 nameX = px + 34;
             }
-            RenderUtil.text(g, m.getName(), nameX, ly + 6, text);
-            hits.add(new Hit(px + 8, ly, px + 122, ly + 20, () -> selected = m, null, 0, 0));
+            RenderUtil.text(g, m.getName(), nameX, ly + (itemH - 8) / 2, text);
+            hits.add(new Hit(px + 8, ly, px + 122, ly + itemH, () -> selected = m, null, 0, 0));
             if (m.canToggle()) {
-                hits.add(new Hit(px + 8, ly, px + 32, ly + 20, m::toggle, null, 0, 0));
+                hits.add(new Hit(px + 8, ly, px + 32, ly + itemH, m::toggle, null, 0, 0));
             }
-            ly += 24;
+            ly += step;
         }
 
         // --- Правая часть: настройки выбранного модуля, две колонки ---

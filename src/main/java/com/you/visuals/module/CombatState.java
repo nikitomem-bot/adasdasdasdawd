@@ -16,6 +16,7 @@ public final class CombatState {
     private static boolean wasDown;
     private static int prevHurt;
     private static int hits;
+    private static boolean kill;
 
     private CombatState() { }
 
@@ -41,6 +42,12 @@ public final class CombatState {
 
         if (target != null) {
             if (!target.isAlive()) {
+                // Цель умерла сразу после нашего удара: считаем это добивающим попаданием
+                if (now - lastActivity < 1500) {
+                    lastHitMs = now;
+                    hits++;
+                    kill = true;
+                }
                 target = null;
                 return;
             }
@@ -48,6 +55,7 @@ public final class CombatState {
             if (target.hurtTime > prevHurt && target.hurtTime > 0) {
                 lastHitMs = now;
                 hits++;
+                kill = false;
                 lastActivity = now;
             }
             prevHurt = target.hurtTime;
@@ -67,4 +75,7 @@ public final class CombatState {
 
     /** Сколько попаданий по цели было за всё время (счётчик растёт с каждым ударом). */
     public static int hits() { return hits; }
+
+    /** Последнее попадание убило цель? */
+    public static boolean lastWasKill() { return kill; }
 }

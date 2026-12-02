@@ -1,0 +1,43 @@
+package com.you.visuals.render;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
+
+/** Переводит точку мира в координаты экрана (для чисел урона и подобного). Только от первого лица. */
+public final class Projector {
+
+    private final Vec3 eye;
+    private final double fx, fy, fz, rx, rz, ux, uy, uz;
+    private final double tanHalf, aspect;
+    private final int sw, sh;
+
+    public Projector(Minecraft mc, float pt, int sw, int sh) {
+        this.sw = sw;
+        this.sh = sh;
+        this.eye = mc.player.getEyePosition(pt);
+        double yaw = Math.toRadians(mc.player.getViewYRot(pt));
+        double pitch = Math.toRadians(mc.player.getViewXRot(pt));
+        fx = -Math.sin(yaw) * Math.cos(pitch);
+        fy = -Math.sin(pitch);
+        fz = Math.cos(yaw) * Math.cos(pitch);
+        rx = -Math.cos(yaw);
+        rz = -Math.sin(yaw);
+        ux = -rz * fy;
+        uy = rz * fx - rx * fz;
+        uz = rx * fy;
+        this.tanHalf = Math.tan(Math.toRadians(mc.options.fov().get()) / 2.0);
+        this.aspect = sw / (double) sh;
+    }
+
+    /** false, если точка позади камеры. Результат в out[0], out[1]. */
+    public boolean project(double x, double y, double z, double[] out) {
+        double dx = x - eye.x, dy = y - eye.y, dz = z - eye.z;
+        double cz = dx * fx + dy * fy + dz * fz;
+        if (cz < 0.05) return false;
+        double cx = dx * rx + dz * rz;
+        double cy = dx * ux + dy * uy + dz * uz;
+        out[0] = (cx / (cz * tanHalf * aspect) * 0.5 + 0.5) * sw;
+        out[1] = (0.5 - cy / (cz * tanHalf) * 0.5) * sh;
+        return true;
+    }
+}

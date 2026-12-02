@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -24,10 +25,16 @@ import net.fabricmc.loader.api.FabricLoader;
  * Конфиги: сохраняет и загружает настройки всех модулей в файлы JSON.
  * Папка: .minecraft/config/visualsmod/. Конфиг «default» грузится при старте
  * и сохраняется автоматически при закрытии меню.
+ * Готовые конфиги blue, red и green создаются при первом запуске.
  */
 public final class ConfigManager {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+    /** Эти модули включаются в готовых цветных конфигах. */
+    private static final Set<String> PRESET_ON = Set.of(
+            "3D эффекты", "Орбитальные эффекты", "Jump Circles", "След", "Hit Color",
+            "Hit Bubble", "Хит-маркер", "Эффекты смерти", "Небо");
 
     private ConfigManager() { }
 
@@ -59,8 +66,10 @@ public final class ConfigManager {
         return out;
     }
 
-    /** Сохраняет все настройки в файл. Возвращает true при успехе. */
-    public static boolean save(String name) {
+    // ---------- Снимок настроек <-> JSON ----------
+
+    /** Текущие настройки всех модулей в виде JSON. */
+    private static JsonObject snapshot() {
         JsonObject root = new JsonObject();
         for (Module m : ModuleManager.all()) {
             if (!m.persistent()) continue;
@@ -76,6 +85,32 @@ public final class ConfigManager {
             mo.add("settings", so);
             root.add(m.getName(), mo);
         }
+        return root;
+    }
+
+    /** Применяет настройки из JSON. Незнакомые поля пропускаются. */
+    private static void apply(JsonObject root) {
+        for (Module m : ModuleManager.all()) {
+            if (!m.persistent() || !root.has(m.getName())) continue;
+            JsonObject mo = root.getAsJsonObject(m.getName());
+            if (mo.has("enabled")) m.setEnabled(mo.get("enabled").getAsBoolean());
+            if (!mo.has("settings")) continue;
+            JsonObject so = mo.getAsJsonObject("settings");
+            for (Setting s : m.getSettings()) {
+                if (!so.has(s.name)) continue;
+                JsonElement v = so.get(s.name);
+                if (s instanceof Setting.Bool b) b.value = v.getAsBoolean();
+                else if (s instanceof Setting.Num n) n.set(v.getAsDouble());
+                else if (s instanceof Setting.Color c) c.rgb = v.getAsInt();
+                else if (s instanceof Setting.Mode md) {
+                    int i = v.getAsInt();
+                    if (i >= 0 && i < md.options.length) md.index = i;
+                }
+            }
+        }
+    }
+
+    private static boolean write(String name, JsonObject root) {
         Path file = dir().resolve(clean(name) + ".json");
         try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
             GSON.toJson(root, w);
@@ -85,32 +120,19 @@ public final class ConfigManager {
         }
     }
 
-    /** Загружает настройки из файла. Незнакомые поля пропускаются. */
+    // ---------- Сохранить / загрузить / удалить ----------
+
+    public static boolean save(String name) {
+        return write(name, snapshot());
+    }
+
     public static boolean load(String name) {
         Path file = dir().resolve(clean(name) + ".json");
         if (!Files.exists(file)) return false;
         try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             JsonElement parsed = JsonParser.parseReader(r);
             if (!parsed.isJsonObject()) return false;
-            JsonObject root = parsed.getAsJsonObject();
-            for (Module m : ModuleManager.all()) {
-                if (!m.persistent() || !root.has(m.getName())) continue;
-                JsonObject mo = root.getAsJsonObject(m.getName());
-                if (mo.has("enabled")) m.setEnabled(mo.get("enabled").getAsBoolean());
-                if (!mo.has("settings")) continue;
-                JsonObject so = mo.getAsJsonObject("settings");
-                for (Setting s : m.getSettings()) {
-                    if (!so.has(s.name)) continue;
-                    JsonElement v = so.get(s.name);
-                    if (s instanceof Setting.Bool b) b.value = v.getAsBoolean();
-                    else if (s instanceof Setting.Num n) n.set(v.getAsDouble());
-                    else if (s instanceof Setting.Color c) c.rgb = v.getAsInt();
-                    else if (s instanceof Setting.Mode md) {
-                        int i = v.getAsInt();
-                        if (i >= 0 && i < md.options.length) md.index = i;
-                    }
-                }
-            }
+            apply(parsed.getAsJsonObject());
             return true;
         } catch (Exception e) {
             return false;
@@ -122,6 +144,37 @@ public final class ConfigManager {
             return Files.deleteIfExists(dir().resolve(clean(name) + ".json"));
         } catch (IOException e) {
             return false;
+        }
+    }
+
+    // ---------- Готовые цветные конфиги ----------
+
+    /** Создаёт конфиги blue, red и green, если их ещё нет. Текущие настройки не трогает. */
+    public static void ensurePresets() {
+        makePreset("blue", 0x36C5D6, 0x0B1620);
+        makePreset("red", 0xE0383E, 0x120C0E);
+        makePreset("green", 0x55C24A, 0x0B120B);
+    }
+
+    private static void makePreset(String name, int main, int panel) {
+        if (Files.exists(dir().resolve(clean(name) + ".json"))) return;
+        JsonObject backup = snapshot(); // запоминаем, что было
+        try {
+            for (Module m : ModuleManager.all()) {
+                if (!m.persistent()) continue;
+                // Включаем набор эффектов, остальное оставляем как есть
+                if (m.canToggle() && PRESET_ON.contains(m.getName())) m.setEnabled(true);
+                for (Setting s : m.getSettings()) {
+                    if (s instanceof Setting.Color c) {
+                        c.rgb = (c.palette == Setting.Color.DARK) ? panel : main;
+                    } else if (s instanceof Setting.Mode md && md.name.equals("Тема")) {
+                        md.index = 0; // тема «Свои цвета», чтобы работали цвета выше
+                    }
+                }
+            }
+            write(name, snapshot());
+        } finally {
+            apply(backup); // возвращаем прежние настройки
         }
     }
 }

@@ -33,7 +33,8 @@ public class VisualsClient implements ClientModInitializer {
         // 1. Создаём все модули (HUD, Target HUD, Viewmodel)
         ModuleManager.init();
         Greeting.init();
-        ConfigManager.load("default"); // подхватываем сохранённые настройки
+        ConfigManager.ensurePresets();   // готовые конфиги blue, red, green
+        ConfigManager.load("default");   // подхватываем сохранённые настройки
         WorldFx.init();
 
         // 2. Клавиша меню: правый Shift по умолчанию
@@ -60,6 +61,13 @@ public class VisualsClient implements ClientModInitializer {
                 VanillaHudElements.HOTBAR,
                 Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
                 (graphics, tickCounter) -> ModuleManager.renderHud(graphics));
+
+        // Прячем обычный прицел, если включён свой и выбрана галочка «Скрыть обычный прицел»
+        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (graphics, tickCounter) -> {
+            var c = ModuleManager.crosshair();
+            if (c != null && c.isEnabled() && c.hideVanilla.value) return;
+            original.render(graphics, tickCounter);
+        });
 
         LOGGER.info("Visuals Mod загружен");
     }

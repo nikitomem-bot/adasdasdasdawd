@@ -15,6 +15,11 @@ public final class RenderUtil {
         g.fill(x1 + 1, y1 + 1, x2 - 1, y2 - 1, color);
     }
 
+    /** Прямоугольник по левому верхнему углу и размеру. */
+    public static void rect(GuiGraphics g, int x, int y, int w, int h, int color) {
+        g.fill(x, y, x + w, y + h, color);
+    }
+
     /** Текст стандартным шрифтом игры. */
     public static void text(GuiGraphics g, String s, int x, int y, int color) {
         g.drawString(Minecraft.getInstance().font, s, x, y, color);

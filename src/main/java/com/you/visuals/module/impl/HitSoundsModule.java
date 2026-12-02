@@ -18,7 +18,7 @@ public class HitSoundsModule extends Module {
     private int seenHits = CombatState.hits();
 
     public HitSoundsModule() {
-        super("Hit Sounds", false, "Звук");
+        super("Hit Sounds", false, "Эффекты");
     }
 
     @Override

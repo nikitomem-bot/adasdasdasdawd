@@ -15,7 +15,9 @@ import com.you.visuals.VisualsClient;
 import com.you.visuals.module.CombatState;
 import com.you.visuals.module.ModuleManager;
 import com.you.visuals.module.impl.BoxesModule;
+import com.you.visuals.module.impl.DeathEffectsModule;
 import com.you.visuals.module.impl.Effects3DModule;
+import com.you.visuals.module.impl.OrbitFxModule;
 import com.you.visuals.module.impl.HitBubbleModule;
 import com.you.visuals.module.impl.HitColorModule;
 import com.you.visuals.module.impl.JumpCirclesModule;
@@ -81,7 +83,11 @@ public final class WorldFx {
         boolean trail = tr != null && tr.isEnabled();
         boolean hitCol = hc != null && hc.isEnabled();
         boolean bubble = hb != null && hb.isEnabled();
-        if (!combat && !boxes && !jump && !trail && !hitCol && !bubble) return;
+        OrbitFxModule ob = ModuleManager.orbit();
+        DeathEffectsModule dm = ModuleManager.death();
+        boolean orbit = ob != null && ob.isEnabled();
+        boolean death = dm != null && dm.isEnabled() && dm.shell.value && dm.startMs != 0;
+        if (!combat && !boxes && !jump && !trail && !hitCol && !bubble && !orbit && !death) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (boxes) drawBoxes(context, bx, mc);
@@ -90,6 +96,8 @@ public final class WorldFx {
         if (trail) drawTrail(context, tr);
         if (hitCol) drawHitColor(context, hc, mc);
         if (bubble) drawBubble(context, hb);
+        if (orbit) drawOrbit(context, ob, mc);
+        if (death) drawDeath(context, dm);
         if (buffer == null) return; // ничего не набрали
         drawBuffer(mc);
     }
@@ -169,6 +177,150 @@ public final class WorldFx {
             }
         }
 
+    }
+
+    // ================== Орбитальные эффекты и эффект смерти ==================
+
+    /** Поворачивает точку: сначала вокруг оси X на tx, затем вокруг оси Z на tz. Результат в out. */
+    private static void rot(float tx, float tz, float x, float y, float z, float[] out) {
+        float cx = (float) Math.cos(tx), sx = (float) Math.sin(tx);
+        float cz = (float) Math.cos(tz), sz = (float) Math.sin(tz);
+        float y1 = y * cx - z * sx, z1 = y * sx + z * cx;
+        out[0] = x * cz - y1 * sz;
+        out[1] = x * sz + y1 * cz;
+        out[2] = z1;
+    }
+
+    /** Наклонное кольцо произвольной ориентации: тонкая трубка из двух лент. */
+    private static void tiltRing(Matrix4fc m, float cx, float cy, float cz, float radius, float tx, float tz,
+                                 float spin, int segs, float w, float r, float g, float b, float a) {
+        float[] p0 = new float[3], p1 = new float[3], n = new float[3];
+        rot(tx, tz, 0f, 1f, 0f, n); // нормаль к плоскости кольца
+        float step = (float) (Math.PI * 2 / segs);
+        for (int i = 0; i < segs; i++) {
+            float a0 = spin + i * step, a1 = a0 + step;
+            rot(tx, tz, (float) Math.cos(a0) * radius, 0f, (float) Math.sin(a0) * radius, p0);
+            rot(tx, tz, (float) Math.cos(a1) * radius, 0f, (float) Math.sin(a1) * radius, p1);
+            float fade = 0.3f + 0.7f * (i / (float) segs); // «хвост»: яркость растёт по кругу
+            float aa = a * fade;
+            float rx0 = p0[0] / radius * w, ry0 = p0[1] / radius * w, rz0 = p0[2] / radius * w;
+            float rx1 = p1[0] / radius * w, ry1 = p1[1] / radius * w, rz1 = p1[2] / radius * w;
+            // лента вдоль нормали
+            quad(m, cx + p0[0] - n[0] * w, cy + p0[1] - n[1] * w, cz + p0[2] - n[2] * w,
+                    cx + p1[0] - n[0] * w, cy + p1[1] - n[1] * w, cz + p1[2] - n[2] * w,
+                    cx + p1[0] + n[0] * w, cy + p1[1] + n[1] * w, cz + p1[2] + n[2] * w,
+                    cx + p0[0] + n[0] * w, cy + p0[1] + n[1] * w, cz + p0[2] + n[2] * w, r, g, b, aa);
+            // лента вдоль радиуса (видна, когда смотришь вдоль оси кольца)
+            quad(m, cx + p0[0] - rx0, cy + p0[1] - ry0, cz + p0[2] - rz0,
+                    cx + p1[0] - rx1, cy + p1[1] - ry1, cz + p1[2] - rz1,
+                    cx + p1[0] + rx1, cy + p1[1] + ry1, cz + p1[2] + rz1,
+                    cx + p0[0] + rx0, cy + p0[1] + ry0, cz + p0[2] + rz0, r, g, b, aa);
+        }
+    }
+
+    /** Лезвие-дуга: плоская дуга шириной (rOut - rIn), конец дуги ярче, начало прозрачное. */
+    private static void arcBlade(Matrix4fc m, float cx, float cy, float cz, float rIn, float rOut, float tx, float tz,
+                                 float start, float length, int segs, float r, float g, float b, float a) {
+        float[] in0 = new float[3], out0 = new float[3], in1 = new float[3], out1 = new float[3];
+        float step = length / segs;
+        for (int i = 0; i < segs; i++) {
+            float a0 = start + i * step, a1 = a0 + step;
+            float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0);
+            float c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+            rot(tx, tz, c0 * rIn, 0f, s0 * rIn, in0);
+            rot(tx, tz, c0 * rOut, 0f, s0 * rOut, out0);
+            rot(tx, tz, c1 * rIn, 0f, s1 * rIn, in1);
+            rot(tx, tz, c1 * rOut, 0f, s1 * rOut, out1);
+            float f = (i + 1f) / segs;
+            float aa = a * f * f;
+            quad(m, cx + in0[0], cy + in0[1], cz + in0[2], cx + out0[0], cy + out0[1], cz + out0[2],
+                    cx + out1[0], cy + out1[1], cz + out1[2], cx + in1[0], cy + in1[1], cz + in1[2], r, g, b, aa);
+        }
+    }
+
+    /** Звёздочка из трёх коротких осей: видна с любого угла. */
+    private static void star(Matrix4fc m, float x, float y, float z, float s, float r, float g, float b, float a) {
+        float w = s * 0.18f;
+        ribbon(m, x - s, y, z, x + s, y, z, w, r, g, b, a);
+        ribbon(m, x, y - s, z, x, y + s, z, w, r, g, b, a);
+        ribbon(m, x, y, z - s, x, y, z + s, w, r, g, b, a);
+    }
+
+    private static void drawOrbit(WorldRenderContext context, OrbitFxModule ob, Minecraft mc) {
+        LivingEntity t = CombatState.get(ob.hold.value);
+        if (t == null || mc.level == null) return;
+        Vec3 cam = context.worldState().cameraRenderState.pos;
+        Matrix4fc mat = context.matrices().last().pose();
+        float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        Vec3 pos = t.getPosition(partial);
+        float cx = (float) (pos.x - cam.x);
+        float cy = (float) (pos.y - cam.y) + t.getBbHeight() / 2f;
+        float cz = (float) (pos.z - cam.z);
+
+        long now = System.currentTimeMillis();
+        float remain = (float) (ob.hold.value * 1000 - (now - CombatState.lastActivityMs()));
+        float fade = Math.max(0f, Math.min(1f, remain / 500f));
+        float op = (float) (ob.opacity.value / 100.0) * fade;
+        if (op <= 0.01f) return;
+
+        float time = (now % 100000L) / 1000f * (float) ob.speed.value;
+        float base = Math.max(0.6f, t.getBbWidth() * 1.2f) * (float) ob.radius.value;
+        float[] c = rgb(ob.color.rgb);
+
+        if (ob.gyro.value) {
+            tiltRing(mat, cx, cy, cz, base, time * 0.9f, 0.5f, time * 1.4f, 40, 0.035f, c[0], c[1], c[2], 0.95f * op);
+            tiltRing(mat, cx, cy, cz, base * 0.85f, 1.2f, time * 0.7f + 1f, -time * 1.1f, 40, 0.03f, c[0], c[1], c[2], 0.85f * op);
+            tiltRing(mat, cx, cy, cz, base * 1.15f, time * 0.5f + 2f, 1.9f, time * 0.9f, 44, 0.03f, 1f, 1f, 1f, 0.6f * op);
+        }
+        if (ob.blades.value) {
+            arcBlade(mat, cx, cy, cz, base * 0.95f, base * 1.3f, 0.4f, time * 0.3f, time * 1.8f, 1.9f, 20, c[0], c[1], c[2], 0.55f * op);
+            arcBlade(mat, cx, cy, cz, base * 0.9f, base * 1.2f, -0.5f + time * 0.2f, 0.8f, -time * 1.5f + 3f, 1.7f, 20, c[0], c[1], c[2], 0.45f * op);
+        }
+        if (ob.stars.value) {
+            float h = t.getBbHeight();
+            for (int i = 0; i < 10; i++) {
+                float ang = time * 0.8f + i * 0.63f;
+                float rr = base * (0.7f + 0.5f * (float) Math.sin(i * 1.7 + time * 0.5));
+                float sx = cx + (float) Math.cos(ang) * rr;
+                float sz = cz + (float) Math.sin(ang) * rr;
+                float sy = cy + (float) Math.sin(time * 1.1f + i) * h * 0.5f;
+                boolean warm = i % 2 == 0;
+                star(mat, sx, sy, sz, 0.07f, warm ? 1f : c[0], warm ? 0.65f : c[1], warm ? 0.2f : c[2], 0.95f * op);
+            }
+        }
+    }
+
+    /** Взрыв при смерти: раздувающаяся оболочка из колец, вспышка и волна по земле. */
+    private static void drawDeath(WorldRenderContext context, DeathEffectsModule dm) {
+        float t = (float) ((System.currentTimeMillis() - dm.startMs) / 1400.0);
+        if (t < 0f || t > 1f) return;
+        Vec3 cam = context.worldState().cameraRenderState.pos;
+        Matrix4fc mat = context.matrices().last().pose();
+        float cx = (float) (dm.cx - cam.x), cy = (float) (dm.cy - cam.y), cz = (float) (dm.cz - cam.z);
+        float[] c = rgb(dm.color.rgb);
+        float op = (float) (dm.opacity.value / 100.0);
+        float pw = (float) dm.power.value;
+        float eased = 1f - (1f - t) * (1f - t);
+        float a = (1f - t) * op;
+
+        // Оболочка: сфера из колец
+        float radius = 0.4f + eased * 2.2f * pw;
+        int lat = 9;
+        for (int i = 1; i < lat; i++) {
+            double phi = -Math.PI / 2 + Math.PI * i / lat;
+            float yy = cy + radius * (float) Math.sin(phi);
+            float rr = radius * (float) Math.cos(phi);
+            ring(mat, cx, yy, cz, Math.max(0.05f, rr), 0.05f, 0.04f, 36, 0, false, c[0], c[1], c[2], a * 0.8f);
+        }
+        // Яркая вспышка в центре в первые мгновения
+        if (t < 0.25f) {
+            float fl = (1f - t / 0.25f) * op;
+            ring(mat, cx, cy, cz, 0.3f + eased * 1.2f, 0.25f, 0.25f, 24, 0, false, 1f, 0.9f, 0.6f, fl * 0.7f);
+        }
+        // Волна по земле
+        float groundY = cy - (float) 0.9;
+        disk(mat, cx, groundY, cz, radius * 1.3f, 40, c[0], c[1], c[2], a * 0.15f);
+        ring(mat, cx, groundY, cz, radius * 1.3f, 0.12f, 0.05f, 48, 0, false, 1f, 0.8f, 0.4f, a);
     }
 
     // ================== Jump Circles, След, Hit Color, Hit Bubble ==================
