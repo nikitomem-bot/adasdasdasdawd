@@ -23,6 +23,7 @@ import com.you.visuals.module.impl.MainMenuModule;
 import com.you.visuals.module.impl.OrbitFxModule;
 import com.you.visuals.module.impl.ResourcePacksModule;
 import com.you.visuals.module.impl.SkyModule;
+import com.you.visuals.module.impl.SymbolsModule;
 import com.you.visuals.module.impl.TargetHudModule;
 import com.you.visuals.module.impl.TrailModule;
 import com.you.visuals.module.impl.ViewmodelModule;
@@ -96,6 +97,7 @@ public final class ModuleManager {
         MODULES.add(trail);
         MODULES.add(hitColor);
         MODULES.add(hitBubble);
+        MODULES.add(new SymbolsModule());
         MODULES.add(new HitSoundsModule());
         MODULES.add(new CombatAuraModule());
         // Мир

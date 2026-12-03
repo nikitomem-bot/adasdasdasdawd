@@ -11,7 +11,7 @@ public class JumpCirclesModule extends Module {
 
     public final Setting.Color color = add(new Setting.Color("Цвет", 0x36C5D6));
     public final Setting.Num opacity = add(new Setting.Num("Прозрачность %", 100, 10, 100, 5));
-    public final Setting.Num size = add(new Setting.Num("Размер", 1.6, 0.8, 3.5, 0.1));
+    public final Setting.Num size = add(new Setting.Num("Размер", 2.6, 0.8, 4.5, 0.1));
     public final Setting.Num duration = add(new Setting.Num("Длительность (сек)", 0.8, 0.4, 2, 0.1));
 
     /** Каждое кольцо: x, y, z и время старта в миллисекундах. */

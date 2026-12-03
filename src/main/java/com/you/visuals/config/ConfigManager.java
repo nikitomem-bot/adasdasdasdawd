@@ -34,7 +34,7 @@ public final class ConfigManager {
     /** Эти модули включаются в готовых цветных конфигах. */
     private static final Set<String> PRESET_ON = Set.of(
             "3D эффекты", "Орбитальные эффекты", "Jump Circles", "След", "Hit Color",
-            "Hit Bubble", "Хит-маркер", "Эффекты смерти", "Небо");
+            "Hit Bubble", "Хит-маркер", "Эффекты смерти", "Небо", "Символы вокруг цели");
 
     private ConfigManager() { }
 
@@ -151,12 +151,15 @@ public final class ConfigManager {
 
     /** Создаёт конфиги blue, red и green, если их ещё нет. Текущие настройки не трогает. */
     public static void ensurePresets() {
-        makePreset("blue", 0x36C5D6, 0x0B1620);
-        makePreset("red", 0xE0383E, 0x120C0E);
-        makePreset("green", 0x55C24A, 0x0B120B);
+        makePreset("blue", 0x36C5D6, 0x0B1620, 0, 0);
+        makePreset("red", 0xE0383E, 0x120C0E, 0, 0);
+        makePreset("green", 0x55C24A, 0x0B120B, 0, 0);
+        // «pulse»: как на видео: розовые эффекты, голубое небо, оранжевые символы
+        makePreset("pulse", 0xFF5C8A, 0x12090F, 0x14C8E6, 0xF28C28);
     }
 
-    private static void makePreset(String name, int main, int panel) {
+    /** sky и symbols = 0 значит «такой же цвет, как main». */
+    private static void makePreset(String name, int main, int panel, int sky, int symbols) {
         if (Files.exists(dir().resolve(clean(name) + ".json"))) return;
         JsonObject backup = snapshot(); // запоминаем, что было
         try {
@@ -166,7 +169,10 @@ public final class ConfigManager {
                 if (m.canToggle() && PRESET_ON.contains(m.getName())) m.setEnabled(true);
                 for (Setting s : m.getSettings()) {
                     if (s instanceof Setting.Color c) {
-                        c.rgb = (c.palette == Setting.Color.DARK) ? panel : main;
+                        if (c.palette == Setting.Color.DARK) c.rgb = panel;
+                        else if (sky != 0 && c.name.equals("Цвет неба")) c.rgb = sky;
+                        else if (symbols != 0 && c.name.equals("Цвет символов")) c.rgb = symbols;
+                        else c.rgb = main;
                     } else if (s instanceof Setting.Mode md && md.name.equals("Тема")) {
                         md.index = 0; // тема «Свои цвета», чтобы работали цвета выше
                     }

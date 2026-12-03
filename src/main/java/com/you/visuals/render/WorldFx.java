@@ -87,7 +87,8 @@ public final class WorldFx {
         DeathEffectsModule dm = ModuleManager.death();
         boolean orbit = ob != null && ob.isEnabled();
         boolean death = dm != null && dm.isEnabled() && dm.shell.value && dm.startMs != 0;
-        if (!combat && !boxes && !jump && !trail && !hitCol && !bubble && !orbit && !death) return;
+        boolean drone = dm != null && dm.isEnabled() && dm.droneActive;
+        if (!combat && !boxes && !jump && !trail && !hitCol && !bubble && !orbit && !death && !drone) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (boxes) drawBoxes(context, bx, mc);
@@ -98,6 +99,7 @@ public final class WorldFx {
         if (bubble) drawBubble(context, hb);
         if (orbit) drawOrbit(context, ob, mc);
         if (death) drawDeath(context, dm);
+        if (drone) drawDrone(context, dm);
         if (buffer == null) return; // ничего не набрали
         drawBuffer(mc);
     }
@@ -179,6 +181,102 @@ public final class WorldFx {
 
     }
 
+    // ================== Шахед ==================
+
+    /** Перевод точек модели дрона из локальных координат в мир (с поворотом и масштабом). */
+    private static final class DroneXf {
+        final float ox, oy, oz, cyaw, syaw, cp, sp, scale;
+
+        DroneXf(float ox, float oy, float oz, double yaw, double pitch, float scale) {
+            this.ox = ox;
+            this.oy = oy;
+            this.oz = oz;
+            this.cyaw = (float) Math.cos(yaw);
+            this.syaw = (float) Math.sin(yaw);
+            this.cp = (float) Math.cos(pitch);
+            this.sp = (float) Math.sin(pitch);
+            this.scale = scale;
+        }
+
+        /** Локально: вперёд +X, вверх +Y, вправо +Z. */
+        void p(float lx, float ly, float lz, float[] o) {
+            lx *= scale;
+            ly *= scale;
+            lz *= scale;
+            float x1 = lx * cp - ly * sp;
+            float y1 = lx * sp + ly * cp;
+            o[0] = ox + x1 * cyaw + lz * syaw;
+            o[1] = oy + y1;
+            o[2] = oz - x1 * syaw + lz * cyaw;
+        }
+    }
+
+    /** Четырёхугольник в локальных координатах дрона (12 чисел: 4 точки по x, y, z). */
+    private static void lq(Matrix4fc m, DroneXf xf, float r, float g, float b, float[] c) {
+        float[] p0 = new float[3], p1 = new float[3], p2 = new float[3], p3 = new float[3];
+        xf.p(c[0], c[1], c[2], p0);
+        xf.p(c[3], c[4], c[5], p1);
+        xf.p(c[6], c[7], c[8], p2);
+        xf.p(c[9], c[10], c[11], p3);
+        quad(m, p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2], r, g, b, 1f);
+    }
+
+    /** Параллелепипед в локальных координатах дрона. */
+    private static void lbox(Matrix4fc m, DroneXf xf, float x1, float y1, float z1, float x2, float y2, float z2,
+                             float r, float g, float b) {
+        lq(m, xf, r, g, b, new float[]{x1, y1, z1, x2, y1, z1, x2, y1, z2, x1, y1, z2});
+        lq(m, xf, r, g, b, new float[]{x1, y2, z1, x2, y2, z1, x2, y2, z2, x1, y2, z2});
+        lq(m, xf, r, g, b, new float[]{x1, y1, z1, x2, y1, z1, x2, y2, z1, x1, y2, z1});
+        lq(m, xf, r, g, b, new float[]{x1, y1, z2, x2, y1, z2, x2, y2, z2, x1, y2, z2});
+        lq(m, xf, r, g, b, new float[]{x1, y1, z1, x1, y1, z2, x1, y2, z2, x1, y2, z1});
+        lq(m, xf, r, g, b, new float[]{x2, y1, z1, x2, y1, z2, x2, y2, z2, x2, y2, z1});
+    }
+
+    /** Шахед: дрон с дельтовидным крылом, летит к точке смерти и взрывается (взрыв делает модуль). */
+    private static void drawDrone(WorldRenderContext context, DeathEffectsModule dm) {
+        double t = (System.currentTimeMillis() - dm.droneStart) / dm.flightMs;
+        if (t < 0 || t >= 1) return;
+        Vec3 cam = context.worldState().cameraRenderState.pos;
+        Matrix4fc mat = context.matrices().last().pose();
+        double[] pos = new double[3];
+        dm.dronePos(t, pos);
+
+        // Направление полёта задаёт поворот модели
+        double dx = dm.ex - dm.sx, dy = dm.ey - dm.sy, dz = dm.ez - dm.sz;
+        double horiz = Math.sqrt(dx * dx + dz * dz);
+        double yaw = Math.atan2(-dz, dx);
+        double pitch = Math.atan2(dy, horiz);
+        DroneXf xf = new DroneXf((float) (pos[0] - cam.x), (float) (pos[1] - cam.y), (float) (pos[2] - cam.z),
+                yaw, pitch, (float) dm.droneSize.value);
+
+        // Фюзеляж и нос
+        lbox(mat, xf, -1.0f, -0.11f, -0.11f, 1.1f, 0.11f, 0.11f, 0.86f, 0.86f, 0.82f);
+        lbox(mat, xf, 1.1f, -0.07f, -0.07f, 1.5f, 0.07f, 0.07f, 0.95f, 0.45f, 0.15f);
+        // Дельта-крыло (сверху и снизу, чтобы было видно с любой стороны)
+        for (float y : new float[]{0.025f, -0.025f}) {
+            lq(mat, xf, 0.78f, 0.78f, 0.74f, new float[]{1.0f, y, 0f, -1.1f, y, -1.1f, -1.1f, y, 1.1f, -1.1f, y, 1.1f});
+        }
+        // Вертикальные шайбы на концах крыла
+        for (float z : new float[]{-1.05f, 1.05f}) {
+            lq(mat, xf, 0.7f, 0.7f, 0.66f, new float[]{-0.6f, 0.02f, z, -1.2f, 0.02f, z, -1.2f, 0.5f, z, -1.0f, 0.5f, z});
+        }
+        // Двигатель и вращающийся винт
+        lbox(mat, xf, -1.18f, -0.14f, -0.14f, -1.0f, 0.14f, 0.14f, 0.3f, 0.3f, 0.3f);
+        float spin = (System.currentTimeMillis() % 100000L) / 40f;
+        for (int k = 0; k < 2; k++) {
+            float a = spin + k * 1.5708f;
+            float uy = (float) Math.cos(a) * 0.5f, uz = (float) Math.sin(a) * 0.5f;
+            float vy = -(float) Math.sin(a) * 0.05f, vz = (float) Math.cos(a) * 0.05f;
+            lq(mat, xf, 0.15f, 0.15f, 0.15f, new float[]{
+                    -1.22f, -uy - vy, -uz - vz, -1.22f, uy - vy, uz - vz,
+                    -1.22f, uy + vy, uz + vz, -1.22f, -uy + vy, -uz + vz});
+        }
+        // Свечение на носу: красный огонёк
+        float[] n = new float[3];
+        xf.p(1.55f, 0f, 0f, n);
+        ring(mat, n[0], n[1], n[2], 0.18f, 0.08f, 0.08f, 12, 0, false, 1f, 0.3f, 0.1f, 0.8f);
+    }
+
     // ================== Орбитальные эффекты и эффект смерти ==================
 
     /** Поворачивает точку: сначала вокруг оси X на tx, затем вокруг оси Z на tz. Результат в out. */
@@ -194,13 +292,31 @@ public final class WorldFx {
     /** Наклонное кольцо произвольной ориентации: тонкая трубка из двух лент. */
     private static void tiltRing(Matrix4fc m, float cx, float cy, float cz, float radius, float tx, float tz,
                                  float spin, int segs, float w, float r, float g, float b, float a) {
+        tiltRingY(m, cx, cy, cz, radius, tx, tz, 0f, spin, segs, w, r, g, b, a);
+    }
+
+    /** Поворот вектора вокруг вертикальной оси на yaw. */
+    private static void yawRot(float yaw, float[] v) {
+        float c = (float) Math.cos(yaw), sn = (float) Math.sin(yaw);
+        float x = v[0] * c + v[2] * sn;
+        float z = -v[0] * sn + v[2] * c;
+        v[0] = x;
+        v[2] = z;
+    }
+
+    /** То же кольцо, но после наклона ещё и вращается вокруг вертикальной оси (yaw). */
+    private static void tiltRingY(Matrix4fc m, float cx, float cy, float cz, float radius, float tx, float tz,
+                                  float yaw, float spin, int segs, float w, float r, float g, float b, float a) {
         float[] p0 = new float[3], p1 = new float[3], n = new float[3];
         rot(tx, tz, 0f, 1f, 0f, n); // нормаль к плоскости кольца
+        yawRot(yaw, n);
         float step = (float) (Math.PI * 2 / segs);
         for (int i = 0; i < segs; i++) {
             float a0 = spin + i * step, a1 = a0 + step;
             rot(tx, tz, (float) Math.cos(a0) * radius, 0f, (float) Math.sin(a0) * radius, p0);
             rot(tx, tz, (float) Math.cos(a1) * radius, 0f, (float) Math.sin(a1) * radius, p1);
+            yawRot(yaw, p0);
+            yawRot(yaw, p1);
             float fade = 0.3f + 0.7f * (i / (float) segs); // «хвост»: яркость растёт по кругу
             float aa = a * fade;
             float rx0 = p0[0] / radius * w, ry0 = p0[1] / radius * w, rz0 = p0[2] / radius * w;
@@ -271,6 +387,13 @@ public final class WorldFx {
             tiltRing(mat, cx, cy, cz, base, time * 0.9f, 0.5f, time * 1.4f, 40, 0.035f, c[0], c[1], c[2], 0.95f * op);
             tiltRing(mat, cx, cy, cz, base * 0.85f, 1.2f, time * 0.7f + 1f, -time * 1.1f, 40, 0.03f, c[0], c[1], c[2], 0.85f * op);
             tiltRing(mat, cx, cy, cz, base * 1.15f, time * 0.5f + 2f, 1.9f, time * 0.9f, 44, 0.03f, 1f, 1f, 1f, 0.6f * op);
+        }
+        if (ob.bodyRing.value) {
+            // белое светящееся кольцо вокруг торса, вращается вокруг вертикальной оси
+            tiltRingY(mat, cx, cy + 0.1f, cz, 0.65f * (float) ob.radius.value, 1.5708f, 0f, time * 0.9f, 0f, 44,
+                    0.03f, 0.85f, 1f, 1f, 0.95f * op);
+            tiltRingY(mat, cx, cy + 0.1f, cz, 0.72f * (float) ob.radius.value, 1.5708f, 0f, time * 0.9f + 1.0f, 0f, 44,
+                    0.05f, c[0], c[1], c[2], 0.45f * op);
         }
         if (ob.blades.value) {
             arcBlade(mat, cx, cy, cz, base * 0.95f, base * 1.3f, 0.4f, time * 0.3f, time * 1.8f, 1.9f, 20, c[0], c[1], c[2], 0.55f * op);
@@ -360,9 +483,13 @@ public final class WorldFx {
             float oz = (float) (circle[2] - cam.z);
             float radius = (float) jc.size.value * (0.2f + 0.8f * t);
             float a = (1f - t) * 0.9f * (float) (jc.opacity.value / 100.0);
-            disk(mat, ox, oy, oz, radius, 36, c[0], c[1], c[2], a * 0.18f);
+            disk(mat, ox, oy, oz, radius, 36, c[0], c[1], c[2], a * 0.10f);
+            // три слоя разной ширины дают мягкое свечение, как в видео
+            ring(mat, ox, oy, oz, radius, 0.30f, 0.03f, 48, 0, false, c[0], c[1], c[2], a * 0.12f);
+            ring(mat, ox, oy, oz, radius, 0.17f, 0.03f, 48, 0, false, c[0], c[1], c[2], a * 0.25f);
             ring(mat, ox, oy, oz, radius, 0.07f, 0.03f, 48, 0, false, c[0], c[1], c[2], a);
-            ring(mat, ox, oy, oz, radius * 0.7f, 0.04f, 0.02f, 40, 0, false, 1f, 1f, 1f, a * 0.7f);
+            ring(mat, ox, oy, oz, radius * 0.62f, 0.12f, 0.03f, 40, 0, false, c[0], c[1], c[2], a * 0.35f);
+            ring(mat, ox, oy, oz, radius * 0.62f, 0.04f, 0.02f, 40, 0, false, 1f, 1f, 1f, a * 0.7f);
         }
     }
 

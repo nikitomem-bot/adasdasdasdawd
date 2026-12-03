@@ -17,6 +17,10 @@ public final class CombatState {
     private static int prevHurt;
     private static int hits;
     private static boolean kill;
+    private static double lastCx, lastCy, lastCz;
+    private static int kills;
+    private static double killX, killY, killZ;
+    private static long killMs;
 
     private CombatState() { }
 
@@ -43,14 +47,24 @@ public final class CombatState {
         if (target != null) {
             if (!target.isAlive()) {
                 // Цель умерла сразу после нашего удара: считаем это добивающим попаданием
-                if (now - lastActivity < 1500) {
+                if (now - lastActivity < 3000) {
                     lastHitMs = now;
                     hits++;
                     kill = true;
+                    // Запоминаем, где умерла цель (для эффектов смерти)
+                    kills++;
+                    killX = lastCx;
+                    killY = lastCy;
+                    killZ = lastCz;
+                    killMs = now;
                 }
                 target = null;
                 return;
             }
+            // Пока цель жива, помним её центр
+            lastCx = target.getX();
+            lastCy = target.getY() + target.getBbHeight() / 2.0;
+            lastCz = target.getZ();
             // hurtTime подскакивает в момент получения урона
             if (target.hurtTime > prevHurt && target.hurtTime > 0) {
                 lastHitMs = now;
@@ -75,6 +89,13 @@ public final class CombatState {
 
     /** Сколько попаданий по цели было за всё время (счётчик растёт с каждым ударом). */
     public static int hits() { return hits; }
+
+    /** Сколько раз мы убили цель (растёт, когда цель умирает после наших ударов). */
+    public static int kills() { return kills; }
+    public static double killX() { return killX; }
+    public static double killY() { return killY; }
+    public static double killZ() { return killZ; }
+    public static long killMs() { return killMs; }
 
     /** Последнее попадание убило цель? */
     public static boolean lastWasKill() { return kill; }

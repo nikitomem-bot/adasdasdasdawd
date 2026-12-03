@@ -6,7 +6,6 @@ import com.you.visuals.module.Setting;
 import com.you.visuals.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.world.entity.LivingEntity;
 
 /**
  * Хит-маркер: в центре экрана вспыхивает крестик каждый раз, когда ты попал по цели.
@@ -23,7 +22,6 @@ public class HitMarkerModule extends Module {
     private int seenHits = CombatState.hits();
     private long hitMs;
     private boolean kill;
-    private LivingEntity pending;
 
     public HitMarkerModule() {
         super("Хит-маркер", true, "Бой");
@@ -31,23 +29,11 @@ public class HitMarkerModule extends Module {
 
     @Override
     public void onTick(Minecraft mc) {
-        long now = System.currentTimeMillis();
         int h = CombatState.hits();
         if (h != seenHits) {
             seenHits = h;
-            hitMs = now;
-            kill = false;
-            pending = CombatState.get(5);
-        }
-        // Цель умерла вскоре после удара: показываем маркер убийства
-        if (pending != null) {
-            if (pending.isDeadOrDying()) {
-                kill = true;
-                hitMs = now;
-                pending = null;
-            } else if (now - hitMs > 1000) {
-                pending = null;
-            }
+            hitMs = System.currentTimeMillis();
+            kill = CombatState.lastWasKill(); // добивающее попадание: маркер красный
         }
     }
 
