@@ -181,6 +181,31 @@ public final class WorldFx {
 
     }
 
+    /** Полупрозрачные «крылья-веер» по бокам цели, лениво машут. */
+    private static void drawWings(Matrix4fc m, float cx, float cy, float cz, float viewYaw, float time,
+                                  float[] c, float op) {
+        // «вправо» относительно взгляда игрока: так крылья всегда видны по бокам цели
+        float sx = (float) -Math.cos(viewYaw), sz = (float) -Math.sin(viewYaw);
+        int n = 9;
+        for (int side = -1; side <= 1; side += 2) {
+            float flap = (float) Math.sin(time * 1.4f + (side > 0 ? 0f : 0.6f)) * 0.18f;
+            float rx = cx + sx * side * 0.28f, ry = cy + 0.25f, rz = cz + sz * side * 0.28f;
+            float[] px = new float[n + 1], py = new float[n + 1], pz = new float[n + 1];
+            for (int i = 0; i <= n; i++) {
+                float phi = -0.45f + i * (1.5f / n) + flap;
+                float len = 1.45f * (0.65f + 0.35f * (float) Math.cos(i * 0.9f));
+                px[i] = rx + sx * side * (0.35f + len * (float) Math.cos(phi));
+                py[i] = ry + len * (float) Math.sin(phi) * 1.1f;
+                pz[i] = rz + sz * side * (0.35f + len * (float) Math.cos(phi));
+            }
+            for (int i = 0; i < n; i++) {
+                float a = op * (0.22f + 0.2f * i / n);
+                quad(m, rx, ry, rz, px[i], py[i], pz[i], px[i + 1], py[i + 1], pz[i + 1], rx, ry, rz,
+                        c[0] * 0.6f + 0.35f, c[1] * 0.6f + 0.35f, c[2] * 0.6f + 0.4f, a);
+            }
+        }
+    }
+
     // ================== Шахед ==================
 
     /** Перевод точек модели дрона из локальных координат в мир (с поворотом и масштабом). */
@@ -388,7 +413,11 @@ public final class WorldFx {
             tiltRing(mat, cx, cy, cz, base * 0.85f, 1.2f, time * 0.7f + 1f, -time * 1.1f, 40, 0.03f, c[0], c[1], c[2], 0.85f * op);
             tiltRing(mat, cx, cy, cz, base * 1.15f, time * 0.5f + 2f, 1.9f, time * 0.9f, 44, 0.03f, 1f, 1f, 1f, 0.6f * op);
         }
-        if (ob.bodyRing.value) {
+        boolean oldStyle = ModuleManager.oldStyle();
+        if (!oldStyle && ob.wings.value) {
+            drawWings(mat, cx, cy, cz, (float) Math.toRadians(mc.player.getViewYRot(partial)), time, c, op);
+        }
+        if (!oldStyle && ob.bodyRing.value) {
             // белое светящееся кольцо вокруг торса, вращается вокруг вертикальной оси
             tiltRingY(mat, cx, cy + 0.1f, cz, 0.65f * (float) ob.radius.value, 1.5708f, 0f, time * 0.9f, 0f, 44,
                     0.03f, 0.85f, 1f, 1f, 0.95f * op);
@@ -467,7 +496,7 @@ public final class WorldFx {
         };
     }
 
-    /** Кольца, расходящиеся по земле от места прыжка. */
+    /** Кольца от места прыжка. Новая версия: «пружина» из трёх колец с мягким свечением; старая: одно кольцо. */
     private static void drawJumpCircles(WorldRenderContext context, JumpCirclesModule jc) {
         if (jc.circles.isEmpty()) return;
         Vec3 cam = context.worldState().cameraRenderState.pos;
@@ -475,21 +504,38 @@ public final class WorldFx {
         float[] c = rgb(jc.color.rgb);
         long now = System.currentTimeMillis();
         double dur = jc.duration.value * 1000;
+        float op = (float) (jc.opacity.value / 100.0);
+        boolean old = ModuleManager.oldStyle();
         for (double[] circle : jc.circles) {
             float t = (float) ((now - circle[3]) / dur);
             if (t < 0f || t > 1f) continue;
             float ox = (float) (circle[0] - cam.x);
             float oy = (float) (circle[1] - cam.y) + 0.03f;
             float oz = (float) (circle[2] - cam.z);
-            float radius = (float) jc.size.value * (0.2f + 0.8f * t);
-            float a = (1f - t) * 0.9f * (float) (jc.opacity.value / 100.0);
-            disk(mat, ox, oy, oz, radius, 36, c[0], c[1], c[2], a * 0.10f);
-            // три слоя разной ширины дают мягкое свечение, как в видео
-            ring(mat, ox, oy, oz, radius, 0.30f, 0.03f, 48, 0, false, c[0], c[1], c[2], a * 0.12f);
-            ring(mat, ox, oy, oz, radius, 0.17f, 0.03f, 48, 0, false, c[0], c[1], c[2], a * 0.25f);
-            ring(mat, ox, oy, oz, radius, 0.07f, 0.03f, 48, 0, false, c[0], c[1], c[2], a);
-            ring(mat, ox, oy, oz, radius * 0.62f, 0.12f, 0.03f, 40, 0, false, c[0], c[1], c[2], a * 0.35f);
-            ring(mat, ox, oy, oz, radius * 0.62f, 0.04f, 0.02f, 40, 0, false, 1f, 1f, 1f, a * 0.7f);
+
+            if (old) {
+                // Старый вид: одно кольцо и внутреннее белое
+                float radius = (float) jc.size.value * (0.2f + 0.8f * t);
+                float a = (1f - t) * 0.9f * op;
+                disk(mat, ox, oy, oz, radius, 36, c[0], c[1], c[2], a * 0.18f);
+                ring(mat, ox, oy, oz, radius, 0.07f, 0.03f, 48, 0, false, c[0], c[1], c[2], a);
+                ring(mat, ox, oy, oz, radius * 0.7f, 0.04f, 0.02f, 40, 0, false, 1f, 1f, 1f, a * 0.7f);
+                continue;
+            }
+
+            // Новый вид: три кольца-пружина, каждое стартует чуть позже, расходится и поднимается
+            for (int k = 0; k < 3; k++) {
+                float tk = t - k * 0.09f;
+                if (tk < 0f || tk > 1f) continue;
+                float radius = (float) jc.size.value * (0.22f + 0.78f * tk);
+                float y = oy + tk * 0.45f + k * 0.10f;
+                float a = (1f - tk) * 0.9f * op;
+                if (k == 0) disk(mat, ox, oy, oz, radius, 36, c[0], c[1], c[2], a * 0.10f);
+                ring(mat, ox, y, oz, radius, 0.30f, 0.03f, 48, 0, false, c[0], c[1], c[2], a * 0.12f);
+                ring(mat, ox, y, oz, radius, 0.17f, 0.03f, 48, 0, false, c[0], c[1], c[2], a * 0.25f);
+                ring(mat, ox, y, oz, radius, 0.07f, 0.03f, 48, 0, false, c[0], c[1], c[2], a);
+                ring(mat, ox, y, oz, radius * 0.62f, 0.04f, 0.02f, 40, 0, false, 1f, 1f, 1f, a * 0.6f);
+            }
         }
     }
 

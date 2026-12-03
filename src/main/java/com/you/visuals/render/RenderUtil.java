@@ -8,16 +8,41 @@ public final class RenderUtil {
 
     private RenderUtil() { }
 
-    /** Прямоугольник со срезанными углами (имитация скругления). Цвет ARGB. */
-    public static void roundRect(GuiGraphics g, int x1, int y1, int x2, int y2, int color) {
-        g.fill(x1 + 2, y1, x2 - 2, y2, color);
-        g.fill(x1, y1 + 2, x2, y2 - 2, color);
-        g.fill(x1 + 1, y1 + 1, x2 - 1, y2 - 1, color);
-    }
+    /** Радиус скругления в пикселях GUI (задаётся в «Вид меню» → «Скругление углов»). */
+    public static int radius = 4;
 
-    /** Прямоугольник по левому верхнему углу и размеру. */
-    public static void rect(GuiGraphics g, int x, int y, int w, int h, int color) {
-        g.fill(x, y, x + w, y + h, color);
+    /**
+     * Прямоугольник со скруглёнными углами. Края сглажены: крайний пиксель каждой строки
+     * получает прозрачность по доле покрытия, поэтому углы выглядят плавными, а не ступеньками.
+     * Цвет ARGB.
+     */
+    public static void roundRect(GuiGraphics g, int x1, int y1, int x2, int y2, int color) {
+        int w = x2 - x1, h = y2 - y1;
+        if (w <= 0 || h <= 0) return;
+        int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+        if (r == 0) {
+            g.fill(x1, y1, x2, y2, color);
+            return;
+        }
+        // Середина без скруглений
+        g.fill(x1, y1 + r, x2, y2 - r, color);
+        for (int i = 0; i < r; i++) {
+            // Строка i сверху: расстояние до центра дуги по вертикали
+            double dy = r - i - 0.5;
+            double inset = r - Math.sqrt(Math.max(0, (double) r * r - dy * dy));
+            int ix = (int) Math.floor(inset);
+            float cover = 1f - (float) (inset - ix); // насколько закрашен крайний пиксель
+            int edge = withAlpha(color, cover);
+            // верхняя строка
+            if (x2 - ix - 1 > x1 + ix + 1) {
+                g.fill(x1 + ix + 1, y1 + i, x2 - ix - 1, y1 + i + 1, color);
+                g.fill(x1 + ix + 1, y2 - i - 1, x2 - ix - 1, y2 - i, color);
+            }
+            g.fill(x1 + ix, y1 + i, x1 + ix + 1, y1 + i + 1, edge);
+            g.fill(x2 - ix - 1, y1 + i, x2 - ix, y1 + i + 1, edge);
+            g.fill(x1 + ix, y2 - i - 1, x1 + ix + 1, y2 - i, edge);
+            g.fill(x2 - ix - 1, y2 - i - 1, x2 - ix, y2 - i, edge);
+        }
     }
 
     /** Текст стандартным шрифтом игры. */

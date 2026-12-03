@@ -47,6 +47,10 @@ public class ClickGui extends Screen {
 
     private final List<Hit> hits = new ArrayList<>();
     private final Map<Object, Float> anims = new HashMap<>();
+    // Помним, где ты был, пока игра открыта: раздел и модуль
+    private static Module lastSelected;
+    private static String lastCategory;
+
     private Module selected = ModuleManager.all().get(0);
     private String category = selected.getCategory();
     private Hit dragging;
@@ -57,12 +61,30 @@ public class ClickGui extends Screen {
 
     public ClickGui() {
         super(Component.literal("Visuals"));
+        // Возвращаемся в тот раздел и к тому модулю, где закрыли меню
+        if (lastSelected != null && ModuleManager.all().contains(lastSelected)) {
+            selected = lastSelected;
+            category = lastSelected.getCategory();
+        }
+        if (lastCategory != null && ModuleManager.categories().contains(lastCategory)) {
+            category = lastCategory;
+            if (!selected.getCategory().equals(category)) {
+                for (Module m : ModuleManager.all()) {
+                    if (m.getCategory().equals(category)) {
+                        selected = m;
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     /** При закрытии меню автоматически сохраняем текущие настройки в конфиг default. */
     @Override
     public void removed() {
         super.removed();
+        lastSelected = selected;
+        lastCategory = category;
         ConfigManager.save("default");
     }
 
@@ -132,6 +154,7 @@ public class ClickGui extends Screen {
     public void render(GuiGraphics g, int mx, int my, float delta) {
         hits.clear();
         InterfaceModule ui = ModuleManager.ui();
+        RenderUtil.radius = (int) ui.corner.value;
 
         long now = System.nanoTime();
         dt = Math.min(0.1f, (now - lastNanos) / 1_000_000_000f);

@@ -6,7 +6,10 @@ import com.you.visuals.module.Setting;
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 
 /**
  * Эффект смерти: когда цель, по которой ты бил, умирает, на её месте вспыхивает эффект.
@@ -21,6 +24,8 @@ public class DeathEffectsModule extends Module {
     public final Setting.Num power = add(new Setting.Num("Мощность", 1.5, 0.5, 3, 0.5));
     public final Setting.Num droneSize = add(new Setting.Num("Размер шахеда", 1.5, 0.8, 3, 0.1));
     public final Setting.Num flight = add(new Setting.Num("Время полёта шахеда (сек)", 1.4, 0.8, 3, 0.1));
+    public final Setting.Bool sounds = add(new Setting.Bool("Звуки шахеда и взрыва", true));
+    public final Setting.Num volume = add(new Setting.Num("Громкость звуков", 0.8, 0.1, 1, 0.1));
     public final Setting.Bool shell = add(new Setting.Bool("3D оболочка и волна", true));
     public final Setting.Bool particles = add(new Setting.Bool("Частицы Minecraft", true));
     public final Setting.Num opacity = add(new Setting.Num("Прозрачность %", 70, 10, 100, 5));
@@ -36,6 +41,7 @@ public class DeathEffectsModule extends Module {
     public double flightMs;
 
     private int seenKills = CombatState.kills();
+    private int whineTick;
 
     public DeathEffectsModule() {
         super("Эффекты смерти", false, "Эффекты");
@@ -63,6 +69,8 @@ public class DeathEffectsModule extends Module {
                 explode(mc, ex, ey, ez, 0, power.value * 1.4);
             } else {
                 trail(mc, t);
+                // «Вой» двигателя: чем ближе к цели, тем выше тон
+                if (++whineTick % 4 == 0) play(mc, SoundEvents.PHANTOM_SWOOP, (float) (0.6 + t * 0.9));
             }
         }
     }
@@ -96,6 +104,8 @@ public class DeathEffectsModule extends Module {
         droneStart = now;
         flightMs = flight.value * 1000;
         droneActive = true;
+        whineTick = 0;
+        play(mc, SoundEvents.FIREWORK_ROCKET_LAUNCH, 0.6f);
     }
 
     /** Дым и огонь из хвоста дрона. */
@@ -122,6 +132,10 @@ public class DeathEffectsModule extends Module {
         cy = y;
         cz = z;
         startMs = System.currentTimeMillis();
+        if (st == 0) {
+            play(mc, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 0.5f);
+            play(mc, SoundEvents.DRAGON_FIREBALL_EXPLODE, 0.8f);
+        }
         if (!particles.value) return;
 
         ThreadLocalRandom r = ThreadLocalRandom.current();
@@ -154,5 +168,11 @@ public class DeathEffectsModule extends Module {
             double vz = (r.nextDouble() - 0.5) * 2 * speed;
             mc.level.addParticle(type, cx, cy, cz, vx, vy, vz);
         }
+    }
+
+    /** Играет звук у тебя в ушах (если звуки включены). */
+    private void play(Minecraft mc, SoundEvent sound, float pitch) {
+        if (!sounds.value) return;
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, (float) volume.value));
     }
 }

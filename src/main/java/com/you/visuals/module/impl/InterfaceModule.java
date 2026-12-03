@@ -17,6 +17,7 @@ public class InterfaceModule extends Module {
     public final Setting.Num opacity = add(new Setting.Num("Прозрачность панели %", 94, 40, 100, 2));
     public final Setting.Num dim = add(new Setting.Num("Затемнение фона %", 44, 0, 80, 4));
     public final Setting.Num animSpeed = add(new Setting.Num("Скорость анимаций", 1, 0.5, 3, 0.25));
+    public final Setting.Num corner = add(new Setting.Num("Скругление углов", 6, 0, 12, 1));
     public final Setting.Bool headerLine = add(new Setting.Bool("Полоса акцента под заголовком", true));
 
     public InterfaceModule() {

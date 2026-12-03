@@ -23,6 +23,7 @@ import com.you.visuals.module.impl.MainMenuModule;
 import com.you.visuals.module.impl.OrbitFxModule;
 import com.you.visuals.module.impl.ResourcePacksModule;
 import com.you.visuals.module.impl.SkyModule;
+import com.you.visuals.module.impl.StyleModule;
 import com.you.visuals.module.impl.SymbolsModule;
 import com.you.visuals.module.impl.TargetHudModule;
 import com.you.visuals.module.impl.TrailModule;
@@ -31,6 +32,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import com.you.visuals.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -54,6 +56,7 @@ public final class ModuleManager {
     private static SkyModule sky;
     private static InterfaceModule ui;
     private static MainMenuModule mainMenu;
+    private static StyleModule style;
 
     private ModuleManager() { }
 
@@ -73,6 +76,7 @@ public final class ModuleManager {
         sky = new SkyModule();
         ui = new InterfaceModule();
         mainMenu = new MainMenuModule();
+        style = new StyleModule();
 
         // Руки
         MODULES.add(viewmodel);
@@ -89,6 +93,7 @@ public final class ModuleManager {
         MODULES.add(new HitMarkerModule());
         MODULES.add(new DamageNumbersModule());
         // Эффекты
+        MODULES.add(style);
         MODULES.add(fx);
         MODULES.add(boxes);
         MODULES.add(orbit);
@@ -126,6 +131,9 @@ public final class ModuleManager {
 
     public static MainMenuModule mainMenu() { return mainMenu; }
 
+    /** true, если выбрана старая версия визуалов. */
+    public static boolean oldStyle() { return style != null && style.old(); }
+
     /** Настройки внешнего вида меню. */
     public static InterfaceModule ui() { return ui; }
 
@@ -141,6 +149,8 @@ public final class ModuleManager {
         TargetTracker.tick(mc);
         ClickTracker.tick(mc);
         CombatState.tick(mc);
+        HitEstimator.tick(mc);
+        if (ui != null) RenderUtil.radius = (int) ui.corner.value;
         for (Module m : MODULES) {
             if (m.isEnabled()) {
                 m.onTick(mc);

@@ -12,6 +12,7 @@ public class OrbitFxModule extends Module {
 
     public final Setting.Color color = add(new Setting.Color("Цвет", 0xE0383E));
     public final Setting.Bool gyro = add(new Setting.Bool("Кольца-гироскоп", true));
+    public final Setting.Bool wings = add(new Setting.Bool("Крылья", true));
     public final Setting.Bool bodyRing = add(new Setting.Bool("Кольцо вокруг тела", true));
     public final Setting.Bool blades = add(new Setting.Bool("Лезвия-дуги", true));
     public final Setting.Bool stars = add(new Setting.Bool("Звёздочки", true));
