@@ -208,7 +208,7 @@ public class ClickGui extends Screen {
         // Если в разделе много модулей, строки списка делаем компактнее, чтобы всё влезло
         int count = 0;
         for (Module mm : ModuleManager.all()) if (mm.getCategory().equals(category)) count++;
-        int step = Math.max(17, Math.min(24, (h - 62) / Math.max(1, count)));
+        int step = Math.max(15, Math.min(24, (h - 62) / Math.max(1, count)));
         int itemH = step - 4;
         int ly = py + 54;
         for (Module m : ModuleManager.all()) {

@@ -22,6 +22,13 @@ import com.you.visuals.module.impl.HitBubbleModule;
 import com.you.visuals.module.impl.HitColorModule;
 import com.you.visuals.module.impl.JumpCirclesModule;
 import com.you.visuals.module.impl.TrailModule;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import com.you.visuals.module.impl.BlockHighlightModule;
+import com.you.visuals.module.impl.HatModule;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
@@ -88,7 +95,11 @@ public final class WorldFx {
         boolean orbit = ob != null && ob.isEnabled();
         boolean death = dm != null && dm.isEnabled() && dm.shell.value && dm.startMs != 0;
         boolean drone = dm != null && dm.isEnabled() && dm.droneActive;
-        if (!combat && !boxes && !jump && !trail && !hitCol && !bubble && !orbit && !death && !drone) return;
+        BlockHighlightModule bh = ModuleManager.blockHl();
+        HatModule ht = ModuleManager.hat();
+        boolean blockHl = bh != null && bh.isEnabled();
+        boolean hat = ht != null && ht.isEnabled();
+        if (!combat && !boxes && !jump && !trail && !hitCol && !bubble && !orbit && !death && !drone && !blockHl && !hat) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (boxes) drawBoxes(context, bx, mc);
@@ -100,6 +111,8 @@ public final class WorldFx {
         if (orbit) drawOrbit(context, ob, mc);
         if (death) drawDeath(context, dm);
         if (drone) drawDrone(context, dm);
+        if (blockHl) drawBlockHighlight(context, bh, mc);
+        if (hat) drawHats(context, ht, mc);
         if (buffer == null) return; // ничего не набрали
         drawBuffer(mc);
     }
@@ -300,6 +313,69 @@ public final class WorldFx {
         float[] n = new float[3];
         xf.p(1.55f, 0f, 0f, n);
         ring(mat, n[0], n[1], n[2], 0.18f, 0.08f, 0.08f, 12, 0, false, 1f, 0.3f, 0.1f, 0.8f);
+    }
+
+    // ================== Подсветка блока и шляпа ==================
+
+    /** Заливка и контур блока под прицелом (по форме блока). */
+    private static void drawBlockHighlight(WorldRenderContext context, BlockHighlightModule bh, Minecraft mc) {
+        if (mc.level == null || !(mc.hitResult instanceof BlockHitResult bhr)
+                || bhr.getType() != HitResult.Type.BLOCK) return;
+        BlockPos bp = bhr.getBlockPos();
+        VoxelShape shape = mc.level.getBlockState(bp).getShape(mc.level, bp);
+        if (shape.isEmpty()) return;
+        AABB bb = shape.bounds();
+        Vec3 cam = context.worldState().cameraRenderState.pos;
+        Matrix4fc mat = context.matrices().last().pose();
+        float grow = 0.004f;
+        float x1 = (float) (bp.getX() + bb.minX - cam.x) - grow, x2 = (float) (bp.getX() + bb.maxX - cam.x) + grow;
+        float y1 = (float) (bp.getY() + bb.minY - cam.y) - grow, y2 = (float) (bp.getY() + bb.maxY - cam.y) + grow;
+        float z1 = (float) (bp.getZ() + bb.minZ - cam.z) - grow, z2 = (float) (bp.getZ() + bb.maxZ - cam.z) + grow;
+        float[] c = rgb(bh.color.rgb);
+        float pulse = bh.pulse.value ? 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 300.0) : 1f;
+        if (bh.fill.value) {
+            solidBox(mat, x1, y1, z1, x2, y2, z2, c[0], c[1], c[2], (float) (bh.fillAlpha.value / 100.0) * pulse);
+        }
+        if (bh.outline.value) {
+            edges(mat, x1, y1, z1, x2, y2, z2, 0.012f, c[0], c[1], c[2], (float) (bh.outlineAlpha.value / 100.0));
+        }
+    }
+
+    /** Конусные шляпы над головами: вращающийся конус из треугольников и дно. */
+    private static void drawHats(WorldRenderContext context, HatModule ht, Minecraft mc) {
+        if (mc.level == null || mc.player == null) return;
+        Vec3 cam = context.worldState().cameraRenderState.pos;
+        Matrix4fc mat = context.matrices().last().pose();
+        float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        LivingEntity combat = CombatState.get(5);
+        double time = (System.currentTimeMillis() % 100000L) / 1000.0 * ht.speed.value;
+        float[] base = rgb(ht.color.rgb);
+        float size = (float) ht.size.value;
+
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (!(e instanceof LivingEntity le) || le == mc.player || le.isInvisible()) continue;
+            boolean ok = ht.who.index == 0 ? le == combat : le instanceof Player;
+            if (!ok || le.distanceToSqr(mc.player) > 1024) continue;
+
+            Vec3 pos = le.getPosition(partial);
+            float x = (float) (pos.x - cam.x);
+            float y = (float) (pos.y - cam.y) + le.getBbHeight() + 0.02f;
+            float z = (float) (pos.z - cam.z);
+            float R = 0.5f * size, H = 0.42f * size;
+            int n = 28;
+            float step = (float) (Math.PI * 2 / n);
+            for (int i = 0; i < n; i++) {
+                float a0 = (float) time + i * step, a1 = a0 + step;
+                float[] col = ht.rainbow.value ? hsv(i / (float) n + (float) time * 0.08f)
+                        : new float[]{base[0] * (i % 2 == 0 ? 1f : 0.8f), base[1] * (i % 2 == 0 ? 1f : 0.8f),
+                                base[2] * (i % 2 == 0 ? 1f : 0.8f)};
+                quad(mat, x, y + H, z,
+                        x + (float) Math.cos(a0) * R, y, z + (float) Math.sin(a0) * R,
+                        x + (float) Math.cos(a1) * R, y, z + (float) Math.sin(a1) * R,
+                        x, y + H, z, col[0], col[1], col[2], 0.95f);
+            }
+            disk(mat, x, y, z, R, 28, base[0] * 0.6f, base[1] * 0.6f, base[2] * 0.6f, 0.9f);
+        }
     }
 
     // ================== Орбитальные эффекты и эффект смерти ==================

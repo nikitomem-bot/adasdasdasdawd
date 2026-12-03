@@ -1,6 +1,14 @@
 package com.you.visuals.module;
 
 import com.you.visuals.module.impl.BoxesModule;
+import com.you.visuals.module.impl.WatermarkModule;
+import com.you.visuals.module.impl.NotificationsModule;
+import com.you.visuals.module.impl.ModulesListModule;
+import com.you.visuals.module.impl.HatModule;
+import com.you.visuals.module.impl.ConsumablesHudModule;
+import com.you.visuals.module.impl.BlockHighlightModule;
+import com.you.visuals.module.impl.ArmorHudModule;
+import com.you.visuals.module.impl.AmbientParticlesModule;
 import com.you.visuals.module.impl.CombatAuraModule;
 import com.you.visuals.module.impl.ConfigsModule;
 import com.you.visuals.module.impl.CpsModule;
@@ -54,6 +62,8 @@ public final class ModuleManager {
     private static HitBubbleModule hitBubble;
     private static CrosshairModule crosshair;
     private static SkyModule sky;
+    private static BlockHighlightModule blockHl;
+    private static HatModule hat;
     private static InterfaceModule ui;
     private static MainMenuModule mainMenu;
     private static StyleModule style;
@@ -74,6 +84,8 @@ public final class ModuleManager {
         hitBubble = new HitBubbleModule();
         crosshair = new CrosshairModule();
         sky = new SkyModule();
+        blockHl = new BlockHighlightModule();
+        hat = new HatModule();
         ui = new InterfaceModule();
         mainMenu = new MainMenuModule();
         style = new StyleModule();
@@ -86,6 +98,11 @@ public final class ModuleManager {
         MODULES.add(new TargetHudModule());
         MODULES.add(new EffectsHudModule());
         MODULES.add(new InfoHudModule());
+        MODULES.add(new WatermarkModule());
+        MODULES.add(new ModulesListModule());
+        MODULES.add(new ArmorHudModule());
+        MODULES.add(new ConsumablesHudModule());
+        MODULES.add(new NotificationsModule());
         // Бой
         MODULES.add(new KeystrokesModule());
         MODULES.add(new CpsModule());
@@ -107,6 +124,9 @@ public final class ModuleManager {
         MODULES.add(new CombatAuraModule());
         // Мир
         MODULES.add(sky);
+        MODULES.add(blockHl);
+        MODULES.add(hat);
+        MODULES.add(new AmbientParticlesModule());
         // Конфиги, ресурсы, меню
         MODULES.add(new ConfigsModule());
         MODULES.add(new ResourcePacksModule());
@@ -128,6 +148,8 @@ public final class ModuleManager {
     public static HitBubbleModule hitBubble() { return hitBubble; }
     public static CrosshairModule crosshair() { return crosshair; }
     public static SkyModule sky() { return sky; }
+    public static BlockHighlightModule blockHl() { return blockHl; }
+    public static HatModule hat() { return hat; }
 
     public static MainMenuModule mainMenu() { return mainMenu; }
 
