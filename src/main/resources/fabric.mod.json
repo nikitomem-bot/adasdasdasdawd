@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "visualsmod",
   "version": "${version}",
-  "name": "Visuals Mod",
+  "name": "Wastes Visuals",
   "description": "Клиентские визуалы для PvP без чит-функций.",
   "environment": "client",
   "entrypoints": { "client": ["com.you.visuals.VisualsClient"] },

@@ -60,7 +60,7 @@ public class ClickGui extends Screen {
     private float speed = 1f;
 
     public ClickGui() {
-        super(Component.literal("Visuals"));
+        super(Component.literal("Wastes Visuals"));
         // Возвращаемся в тот раздел и к тому модулю, где закрыли меню
         if (lastSelected != null && ModuleManager.all().contains(lastSelected)) {
             selected = lastSelected;
@@ -184,7 +184,7 @@ public class ClickGui extends Screen {
 
         // Панель
         RenderUtil.roundRect(g, px, py, px + W, py + h, panelCol);
-        RenderUtil.text(g, "Visuals", px + 10, py + 8, text);
+        RenderUtil.text(g, "Wastes Visuals", px + 10, py + 8, text);
         String hint = "Esc - закрыть";
         RenderUtil.text(g, hint, px + W - 10 - RenderUtil.textWidth(hint), py + 8, muted);
         if (ui.headerLine.value) g.fill(px, py + 22, px + W, py + 24, RenderUtil.withAlpha(accent, e));

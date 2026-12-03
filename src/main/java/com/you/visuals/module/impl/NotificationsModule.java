@@ -46,7 +46,7 @@ public class NotificationsModule extends Module {
             Object[] n = notes.get(i);
             long age = now - (long) n[1];
             float in = Math.min(1f, age / 250f);                          // выезд
-            float out = Math.min(1f, (seconds.value * 1000 + 400 - age) / 300f); // уход
+            float out = Math.min(1f, (float) ((seconds.value * 1000 + 400 - age) / 300.0)); // уход
             float k = Math.max(0f, Math.min(in, out));
             String text = n[0] + (((boolean) n[2]) ? ": включён" : ": выключен");
             int w = RenderUtil.textWidth(text) + 18;

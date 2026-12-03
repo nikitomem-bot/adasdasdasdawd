@@ -36,7 +36,7 @@ public class WatermarkModule extends Module {
             frames = 0;
             windowStart = now;
         }
-        StringBuilder sb = new StringBuilder("Visuals");
+        StringBuilder sb = new StringBuilder("Wastes Visuals");
         if (nick.value) sb.append("  |  ").append(mc.getUser().getName());
         if (fps.value) sb.append("  |  ").append(shownFps).append(" fps");
         if (clock.value) sb.append("  |  ").append(LocalTime.now().format(FMT));

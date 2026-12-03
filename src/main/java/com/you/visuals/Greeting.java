@@ -27,7 +27,7 @@ public final class Greeting {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof TitleScreen) {
                 ScreenEvents.afterRender(screen).register((s, graphics, mouseX, mouseY, delta) -> {
-                    String text = "Привет, " + nick() + "! Visuals Mod загружен";
+                    String text = "Привет, " + nick() + "! Wastes Visuals загружен";
                     int w = client.font.width(text);
                     graphics.drawString(client.font, text, (s.width - w) / 2, 8, 0xFF55C24A);
                 });
@@ -43,7 +43,7 @@ public final class Greeting {
             if (client.level != lastLevel) {
                 lastLevel = client.level;
                 client.player.displayClientMessage(Component.literal(
-                        "[Visuals] Привет, " + nick() + "! Мод загружен. Меню: правый Shift"), false);
+                        "[Wastes] Привет, " + nick() + "! Мод загружен. Меню: правый Shift"), false);
             }
         });
     }

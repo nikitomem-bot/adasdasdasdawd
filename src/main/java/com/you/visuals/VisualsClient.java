@@ -69,6 +69,6 @@ public class VisualsClient implements ClientModInitializer {
             original.render(graphics, tickCounter);
         });
 
-        LOGGER.info("Visuals Mod загружен");
+        LOGGER.info("Wastes Visuals загружен");
     }
 }

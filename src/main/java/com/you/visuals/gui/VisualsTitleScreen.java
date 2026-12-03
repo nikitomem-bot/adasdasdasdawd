@@ -48,7 +48,7 @@ public class VisualsTitleScreen extends Screen {
     private final float[][] stars = new float[110][5];
 
     public VisualsTitleScreen() {
-        super(Component.literal("Visuals"));
+        super(Component.literal("Wastes Visuals"));
         Random r = new Random(42);
         for (float[] s : stars) {
             s[0] = r.nextFloat();
@@ -61,7 +61,7 @@ public class VisualsTitleScreen extends Screen {
         buttons.add(new Btn("Одиночная игра", () -> mc.setScreen(new SelectWorldScreen(this))));
         buttons.add(new Btn("Мультиплеер", () -> mc.setScreen(new JoinMultiplayerScreen(this))));
         buttons.add(new Btn("Настройки", () -> mc.setScreen(new OptionsScreen(this, mc.options))));
-        buttons.add(new Btn("Меню Visuals", () -> mc.setScreen(new ClickGui())));
+        buttons.add(new Btn("Меню Wastes", () -> mc.setScreen(new ClickGui())));
         buttons.add(new Btn("Выход", mc::stop));
     }
 
@@ -105,7 +105,7 @@ public class VisualsTitleScreen extends Screen {
         // Приветствие и подпись
         String hi = "Привет, " + Minecraft.getInstance().getUser().getName() + "!";
         RenderUtil.text(g, hi, (width - RenderUtil.textWidth(hi)) / 2, 8, RenderUtil.withAlpha(0xFFFFFFFF, 0.85f));
-        RenderUtil.text(g, "Visuals Mod", 8, height - 14, RenderUtil.withAlpha(0xFFFFFFFF, 0.45f));
+        RenderUtil.text(g, "Wastes Visuals", 8, height - 14, RenderUtil.withAlpha(0xFFFFFFFF, 0.45f));
     }
 
     private void drawBackground(GuiGraphics g, int accent, float time, int mode) {
@@ -160,7 +160,7 @@ public class VisualsTitleScreen extends Screen {
     }
 
     private void drawLogo(GuiGraphics g, int accent, int layout) {
-        String logo = "V I S U A L S";
+        String logo = "W A S T E S   V I S U A L S";
         int lw = RenderUtil.textWidth(logo);
         int bx = buttons.get(0).x;
         int by = buttons.get(0).y;
