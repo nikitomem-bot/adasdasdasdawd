@@ -29,6 +29,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import com.you.visuals.module.impl.BlockHighlightModule;
 import com.you.visuals.module.impl.HatModule;
+import com.you.visuals.module.impl.HitParticlesModule;
+import com.you.visuals.module.impl.TargetEspModule;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
@@ -99,7 +101,11 @@ public final class WorldFx {
         HatModule ht = ModuleManager.hat();
         boolean blockHl = bh != null && bh.isEnabled();
         boolean hat = ht != null && ht.isEnabled();
-        if (!combat && !boxes && !jump && !trail && !hitCol && !bubble && !orbit && !death && !drone && !blockHl && !hat) return;
+        TargetEspModule te = ModuleManager.targetEsp();
+        HitParticlesModule hpm = ModuleManager.hitParticles();
+        boolean espOn = te != null && te.isEnabled();
+        boolean partOn = hpm != null && hpm.isEnabled() && !hpm.list.isEmpty();
+        if (!combat && !boxes && !jump && !trail && !hitCol && !bubble && !orbit && !death && !drone && !blockHl && !hat && !espOn && !partOn) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (boxes) drawBoxes(context, bx, mc);
@@ -113,6 +119,8 @@ public final class WorldFx {
         if (drone) drawDrone(context, dm);
         if (blockHl) drawBlockHighlight(context, bh, mc);
         if (hat) drawHats(context, ht, mc);
+        if (espOn) drawTargetEsp(context, te, mc);
+        if (partOn) drawHitParticles(context, hpm, mc);
         if (buffer == null) return; // ничего не набрали
         drawBuffer(mc);
     }
@@ -313,6 +321,155 @@ public final class WorldFx {
         float[] n = new float[3];
         xf.p(1.55f, 0f, 0f, n);
         ring(mat, n[0], n[1], n[2], 0.18f, 0.08f, 0.08f, 12, 0, false, 1f, 0.3f, 0.1f, 0.8f);
+    }
+
+    // ================== Эффект цели и частицы ударов ==================
+
+    /** Эффект цели боя: призраки, кольца или осколки стекла. */
+    private static void drawTargetEsp(WorldRenderContext context, TargetEspModule te, Minecraft mc) {
+        LivingEntity t = CombatState.get(te.hold.value);
+        if (t == null || mc.level == null) return;
+        Vec3 cam = context.worldState().cameraRenderState.pos;
+        Matrix4fc mat = context.matrices().last().pose();
+        float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        Vec3 pos = t.getPosition(partial);
+        float ox = (float) (pos.x - cam.x), oy = (float) (pos.y - cam.y), oz = (float) (pos.z - cam.z);
+
+        long now = System.currentTimeMillis();
+        float remain = (float) (te.hold.value * 1000 - (now - CombatState.lastActivityMs()));
+        float op = (float) (te.opacity.value / 100.0) * Math.max(0f, Math.min(1f, remain / 500f));
+        if (op <= 0.01f) return;
+
+        float time = (now % 100000L) / 1000f * (float) te.speed.value;
+        float height = t.getBbHeight();
+        float radius = (Math.max(0.5f, t.getBbWidth()) * 0.9f + 0.35f) * (float) te.size.value;
+        float[] c1 = rgb(te.color.rgb), c2 = rgb(te.color2.rgb);
+        switch (te.style.index) {
+            case 1 -> espRings(mat, ox, oy, oz, height, radius, time, c1, c2, op);
+            case 2 -> espShards(mat, ox, oy, oz, height, radius, time, c1, c2, op);
+            default -> espGhosts(mat, ox, oy, oz, height, radius, time, c1, c2, op);
+        }
+    }
+
+    /** Призраки: три светящиеся кометы с хвостом летают по спиралям вокруг цели. */
+    private static void espGhosts(Matrix4fc m, float ox, float oy, float oz, float h, float r, float time,
+                                  float[] c1, float[] c2, float op) {
+        int tail = 16;
+        for (int g = 0; g < 3; g++) {
+            float[] col = g % 2 == 0 ? c1 : c2;
+            float[] px = new float[tail], py = new float[tail], pz = new float[tail];
+            for (int k = 0; k < tail; k++) {
+                float tk = time - k * 0.06f;
+                float ang = tk * 1.7f + g * 2.1f;
+                float rad = r * (0.85f + 0.2f * (float) Math.sin(tk * 0.7f + g));
+                px[k] = ox + (float) Math.cos(ang) * rad;
+                pz[k] = oz + (float) Math.sin(ang) * rad;
+                py[k] = oy + h * (0.5f + 0.45f * (float) Math.sin(tk * 1.1f + g * 1.9f));
+            }
+            for (int k = 1; k < tail; k++) {
+                float f = 1f - k / (float) tail;
+                ribbon(m, px[k - 1], py[k - 1], pz[k - 1], px[k], py[k], pz[k],
+                        0.002f + 0.03f * f, col[0], col[1], col[2], op * f * 0.9f);
+            }
+            star(m, px[0], py[0], pz[0], 0.12f, 1f, 1f, 1f, op);           // яркая голова
+            star(m, px[0], py[0], pz[0], 0.22f, col[0], col[1], col[2], op * 0.45f); // свечение
+        }
+    }
+
+    /** Кольца: светящееся кольцо ходит вверх-вниз по телу, рядом кружат огоньки. */
+    private static void espRings(Matrix4fc m, float ox, float oy, float oz, float h, float r, float time,
+                                 float[] c1, float[] c2, float op) {
+        float y1 = oy + h * (0.5f + 0.5f * (float) Math.sin(time * 0.8f));
+        float y2 = oy + h * (0.5f + 0.5f * (float) Math.sin(time * 0.8f + 2.2f));
+        ring(m, ox, y1, oz, r, 0.20f, 0.03f, 48, 0, false, c1[0], c1[1], c1[2], op * 0.12f);
+        ring(m, ox, y1, oz, r, 0.10f, 0.03f, 48, 0, false, c1[0], c1[1], c1[2], op * 0.3f);
+        ring(m, ox, y1, oz, r, 0.04f, 0.025f, 48, 0, false, c1[0], c1[1], c1[2], op);
+        ring(m, ox, y2, oz, r * 0.82f, 0.05f, 0.02f, 44, 0, false, c2[0], c2[1], c2[2], op * 0.7f);
+        ring(m, ox, oy + 0.03f, oz, r * 1.1f, 0.05f, 0.02f, 48, 0, false, c1[0], c1[1], c1[2], op * 0.5f);
+        for (int i = 0; i < 8; i++) {
+            float ang = time * 1.5f + i * 0.785f;
+            float[] col = i % 2 == 0 ? c1 : c2;
+            star(m, ox + (float) Math.cos(ang) * r * 1.05f, y1 + (float) Math.sin(time * 2f + i) * 0.12f,
+                    oz + (float) Math.sin(ang) * r * 1.05f, 0.05f, col[0], col[1], col[2], op);
+        }
+    }
+
+    /** Осколки стекла: кристаллы вокруг цели, слегка качаются и поворачиваются. */
+    private static void espShards(Matrix4fc m, float ox, float oy, float oz, float h, float r, float time,
+                                  float[] c1, float[] c2, float op) {
+        int n = 9;
+        for (int i = 0; i < n; i++) {
+            float ang = i * (float) (Math.PI * 2 / n) + time * 0.25f;
+            float rad = r * (0.95f + 0.12f * (float) Math.sin(time + i));
+            float bx = ox + (float) Math.cos(ang) * rad;
+            float bz = oz + (float) Math.sin(ang) * rad;
+            float by = oy + 0.2f + 0.12f * (float) Math.sin(time * 1.3f + i * 1.7f);
+            // направление вверх с наклоном наружу
+            float dx = (float) Math.cos(ang) * 0.28f, dy = 1f, dz = (float) Math.sin(ang) * 0.28f;
+            float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            dx /= len; dy /= len; dz /= len;
+            float L = h * 0.42f * (0.8f + 0.4f * ((i * 37 % 10) / 10f));
+            float[] col = i % 2 == 0 ? c1 : c2;
+            shard(m, bx, by, bz, dx, dy, dz, L, 0.075f, col[0], col[1], col[2], op * 0.55f);
+            shard(m, bx, by, bz, dx, dy, dz, L * 0.8f, 0.035f, 1f, 1f, 1f, op * 0.7f); // светлая «сердцевина»
+        }
+    }
+
+    /** Один кристалл: вытянутая восьмигранная пирамида вдоль направления d. */
+    private static void shard(Matrix4fc m, float bx, float by, float bz, float dx, float dy, float dz,
+                              float len, float w, float r, float g, float b, float a) {
+        // Две оси, перпендикулярные направлению
+        float hx = 1f, hy = 0f, hz = 0f;
+        float ux = dy * hz - dz * hy, uy = dz * hx - dx * hz, uz = dx * hy - dy * hx;
+        float ul = (float) Math.sqrt(ux * ux + uy * uy + uz * uz);
+        ux /= ul; uy /= ul; uz /= ul;
+        float vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux;
+        float[][] p = new float[4][3];
+        for (int k = 0; k < 4; k++) {
+            float ca = (float) Math.cos(k * Math.PI / 2), sa = (float) Math.sin(k * Math.PI / 2);
+            p[k][0] = bx + (ux * ca + vx * sa) * w;
+            p[k][1] = by + (uy * ca + vy * sa) * w;
+            p[k][2] = bz + (uz * ca + vz * sa) * w;
+        }
+        float tx = bx + dx * len, ty = by + dy * len, tz = bz + dz * len;
+        float bxx = bx - dx * len * 0.3f, byy = by - dy * len * 0.3f, bzz = bz - dz * len * 0.3f;
+        for (int k = 0; k < 4; k++) {
+            float[] a0 = p[k], a1 = p[(k + 1) % 4];
+            float shade = 0.75f + 0.25f * (k % 2); // чередуем яркость граней: «грани» кристалла
+            quad(m, tx, ty, tz, a0[0], a0[1], a0[2], a1[0], a1[1], a1[2], tx, ty, tz,
+                    r * shade, g * shade, b * shade, a);
+            quad(m, bxx, byy, bzz, a0[0], a0[1], a0[2], a1[0], a1[1], a1[2], bxx, byy, bzz,
+                    r * shade * 0.8f, g * shade * 0.8f, b * shade * 0.8f, a);
+        }
+    }
+
+    /** Частицы ударов: искры (штрихи) или шары (светящиеся кубики). */
+    private static void drawHitParticles(WorldRenderContext context, HitParticlesModule hp, Minecraft mc) {
+        Vec3 cam = context.worldState().cameraRenderState.pos;
+        Matrix4fc mat = context.matrices().last().pose();
+        float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        float[] c1 = rgb(hp.color.rgb), c2 = rgb(hp.color2.rgb);
+        float size = (float) hp.size.value;
+        boolean sparks = hp.style.index == 0;
+        for (double[] p : hp.list) {
+            float f = (float) (p[6] / p[7]);
+            float a = Math.min(1f, f * 2f);
+            float x = (float) (p[0] + p[3] * partial - cam.x);
+            float y = (float) (p[1] + p[4] * partial - cam.y);
+            float z = (float) (p[2] + p[5] * partial - cam.z);
+            float[] col = p[8] == 0 ? c1 : c2;
+            if (sparks) {
+                float vx = (float) p[3], vy = (float) p[4], vz = (float) p[5];
+                ribbon(mat, x - vx * 4f, y - vy * 4f, z - vz * 4f, x, y, z, 0.012f * size,
+                        col[0], col[1], col[2], a * 0.9f);
+                star(mat, x, y, z, 0.035f * size, 1f, 1f, 1f, a);
+            } else {
+                float s = 0.045f * size;
+                solidBox(mat, x - s * 2.4f, y - s * 2.4f, z - s * 2.4f, x + s * 2.4f, y + s * 2.4f, z + s * 2.4f,
+                        col[0], col[1], col[2], a * 0.22f);
+                solidBox(mat, x - s, y - s, z - s, x + s, y + s, z + s, 1f, 1f, 1f, a);
+            }
+        }
     }
 
     // ================== Подсветка блока и шляпа ==================

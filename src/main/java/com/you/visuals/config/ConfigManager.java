@@ -34,7 +34,7 @@ public final class ConfigManager {
     /** Эти модули включаются в готовых цветных конфигах. */
     private static final Set<String> PRESET_ON = Set.of(
             "3D эффекты", "Орбитальные эффекты", "Jump Circles", "След", "Hit Color",
-            "Hit Bubble", "Хит-маркер", "Эффекты смерти", "Небо", "Символы вокруг цели");
+            "Hit Bubble", "Хит-маркер", "Эффекты смерти", "Небо", "Символы вокруг цели", "Эффект цели", "Частицы ударов");
 
     private ConfigManager() { }
 

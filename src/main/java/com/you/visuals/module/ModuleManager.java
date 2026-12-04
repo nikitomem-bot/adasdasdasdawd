@@ -9,7 +9,6 @@ import com.you.visuals.module.impl.ConsumablesHudModule;
 import com.you.visuals.module.impl.BlockHighlightModule;
 import com.you.visuals.module.impl.ArmorHudModule;
 import com.you.visuals.module.impl.AmbientParticlesModule;
-import com.you.visuals.module.impl.CombatAuraModule;
 import com.you.visuals.module.impl.ConfigsModule;
 import com.you.visuals.module.impl.CpsModule;
 import com.you.visuals.module.impl.CrosshairModule;
@@ -22,6 +21,7 @@ import com.you.visuals.module.impl.HealthHudModule;
 import com.you.visuals.module.impl.HitBubbleModule;
 import com.you.visuals.module.impl.HitColorModule;
 import com.you.visuals.module.impl.HitMarkerModule;
+import com.you.visuals.module.impl.HitParticlesModule;
 import com.you.visuals.module.impl.HitSoundsModule;
 import com.you.visuals.module.impl.InfoHudModule;
 import com.you.visuals.module.impl.InterfaceModule;
@@ -33,6 +33,7 @@ import com.you.visuals.module.impl.ResourcePacksModule;
 import com.you.visuals.module.impl.SkyModule;
 import com.you.visuals.module.impl.StyleModule;
 import com.you.visuals.module.impl.SymbolsModule;
+import com.you.visuals.module.impl.TargetEspModule;
 import com.you.visuals.module.impl.TargetHudModule;
 import com.you.visuals.module.impl.TrailModule;
 import com.you.visuals.module.impl.ViewmodelModule;
@@ -64,6 +65,8 @@ public final class ModuleManager {
     private static SkyModule sky;
     private static BlockHighlightModule blockHl;
     private static HatModule hat;
+    private static TargetEspModule targetEsp;
+    private static HitParticlesModule hitParticles;
     private static InterfaceModule ui;
     private static MainMenuModule mainMenu;
     private static StyleModule style;
@@ -86,6 +89,8 @@ public final class ModuleManager {
         sky = new SkyModule();
         blockHl = new BlockHighlightModule();
         hat = new HatModule();
+        targetEsp = new TargetEspModule();
+        hitParticles = new HitParticlesModule();
         ui = new InterfaceModule();
         mainMenu = new MainMenuModule();
         style = new StyleModule();
@@ -118,10 +123,11 @@ public final class ModuleManager {
         MODULES.add(jump);
         MODULES.add(trail);
         MODULES.add(hitColor);
+        MODULES.add(targetEsp);
+        MODULES.add(hitParticles);
         MODULES.add(hitBubble);
         MODULES.add(new SymbolsModule());
         MODULES.add(new HitSoundsModule());
-        MODULES.add(new CombatAuraModule());
         // Мир
         MODULES.add(sky);
         MODULES.add(blockHl);
@@ -150,6 +156,8 @@ public final class ModuleManager {
     public static SkyModule sky() { return sky; }
     public static BlockHighlightModule blockHl() { return blockHl; }
     public static HatModule hat() { return hat; }
+    public static TargetEspModule targetEsp() { return targetEsp; }
+    public static HitParticlesModule hitParticles() { return hitParticles; }
 
     public static MainMenuModule mainMenu() { return mainMenu; }
 
