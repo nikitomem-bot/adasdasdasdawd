@@ -156,6 +156,12 @@ public final class ConfigManager {
         makePreset("green", 0x55C24A, 0x0B120B, 0, 0);
         // «pulse»: как на видео: розовые эффекты, голубое небо, оранжевые символы
         makePreset("pulse", 0xFF5C8A, 0x12090F, 0x14C8E6, 0xF28C28);
+        // Конфиги «как на видео с Target ESP»: только эффект цели и частицы ударов, синий и фиолетовый
+        makeTargetPreset("ghosts", 0, 1);
+        makeTargetPreset("rings", 1, 1);
+        makeTargetPreset("shards", 2, 1);
+        // «client»: только изящные эффекты как на видео, без остальных
+        makeCleanPreset("client");
     }
 
     /** sky и symbols = 0 значит «такой же цвет, как main». */
@@ -181,6 +187,56 @@ public final class ConfigManager {
             write(name, snapshot());
         } finally {
             apply(backup); // возвращаем прежние настройки
+        }
+    }
+
+    /** Чистый конфиг: оставляем «Эффект цели» и «Частицы ударов» (синий и фиолетовый), остальные эффекты выключаем. */
+    private static void makeCleanPreset(String name) {
+        if (Files.exists(dir().resolve(clean(name) + ".json"))) return;
+        JsonObject backup = snapshot();
+        try {
+            for (Module m : ModuleManager.all()) {
+                if (!m.persistent() || !m.canToggle()) continue;
+                String n = m.getName();
+                boolean keep = n.equals("Эффект цели") || n.equals("Частицы ударов") || n.equals("Хит-маркер");
+                String cat = m.getCategory();
+                if (cat.equals("Эффекты") || cat.equals("Мир")) m.setEnabled(keep);
+                if (n.equals("Эффект цели") || n.equals("Частицы ударов")) {
+                    for (Setting s : m.getSettings()) {
+                        if (s instanceof Setting.Color c) {
+                            c.rgb = c.name.equals("Цвет 2") ? 0xA855F7 : 0x4D9BFF;
+                        } else if (s instanceof Setting.Mode md && md.name.equals("Вид")) {
+                            md.index = 2; // звёздочки
+                        }
+                    }
+                }
+            }
+            write(name, snapshot());
+        } finally {
+            apply(backup);
+        }
+    }
+
+    /** Выключает тяжёлые эффекты, включает «Эффект цели» нужного режима и «Частицы ударов». */
+    private static void makeTargetPreset(String name, int espMode, int particleStyle) {
+        if (Files.exists(dir().resolve(clean(name) + ".json"))) return;
+        JsonObject backup = snapshot();
+        try {
+            for (Module m : ModuleManager.all()) {
+                if (!m.persistent()) continue;
+                boolean target = m.getName().equals("Эффект цели") || m.getName().equals("Частицы ударов");
+                if (m.canToggle() && m.getCategory().equals("Эффекты")) m.setEnabled(target);
+                if (!target) continue;
+                for (Setting s : m.getSettings()) {
+                    if (s instanceof Setting.Mode md && md.name.equals("Режим")) md.index = espMode;
+                    if (s instanceof Setting.Mode md && md.name.equals("Вид")) md.index = particleStyle;
+                    if (s instanceof Setting.Color c && c.name.equals("Цвет 1")) c.rgb = 0x4D9BFF;
+                    if (s instanceof Setting.Color c && c.name.equals("Цвет 2")) c.rgb = 0xA855F7;
+                }
+            }
+            write(name, snapshot());
+        } finally {
+            apply(backup);
         }
     }
 }

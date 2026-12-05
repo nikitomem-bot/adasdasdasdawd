@@ -214,13 +214,13 @@ public final class WorldFx {
             float[] px = new float[n + 1], py = new float[n + 1], pz = new float[n + 1];
             for (int i = 0; i <= n; i++) {
                 float phi = -0.45f + i * (1.5f / n) + flap;
-                float len = 1.45f * (0.65f + 0.35f * (float) Math.cos(i * 0.9f));
+                float len = 1.1f * (0.65f + 0.35f * (float) Math.cos(i * 0.9f));
                 px[i] = rx + sx * side * (0.35f + len * (float) Math.cos(phi));
                 py[i] = ry + len * (float) Math.sin(phi) * 1.1f;
                 pz[i] = rz + sz * side * (0.35f + len * (float) Math.cos(phi));
             }
             for (int i = 0; i < n; i++) {
-                float a = op * (0.22f + 0.2f * i / n);
+                float a = op * (0.10f + 0.12f * i / n);
                 quad(m, rx, ry, rz, px[i], py[i], pz[i], px[i + 1], py[i + 1], pz[i + 1], rx, ry, rz,
                         c[0] * 0.6f + 0.35f, c[1] * 0.6f + 0.35f, c[2] * 0.6f + 0.4f, a);
             }
@@ -351,106 +351,206 @@ public final class WorldFx {
         }
     }
 
-    /** Призраки: три светящиеся кометы с хвостом летают по спиралям вокруг цели. */
+    /** Мягко светящийся шар: яркое ядро и несколько слоёв свечения из колец. */
+    private static void orb(Matrix4fc m, float x, float y, float z, float r, float[] c, float a) {
+        float s = r * 0.55f;
+        solidBox(m, x - s, y - s, z - s, x + s, y + s, z + s, 1f, 1f, 1f, Math.min(1f, a));
+        float[] radii = {r, r * 1.7f, r * 2.6f};
+        float[] alphas = {0.35f, 0.16f, 0.07f};
+        for (int layer = 0; layer < 3; layer++) {
+            float bigR = radii[layer];
+            for (int i = 1; i < 4; i++) {
+                double phi = -Math.PI / 2 + Math.PI * i / 4;
+                float yy = y + bigR * (float) Math.sin(phi);
+                float rr = Math.max(0.01f, bigR * (float) Math.cos(phi));
+                float hw = Math.min(bigR * 0.5f, rr * 0.9f);
+                ring(m, x, yy, z, rr, hw, bigR * 0.5f, 12, 0, false, c[0], c[1], c[2], a * alphas[layer]);
+            }
+        }
+    }
+
+    /** Мерцающая четырёхлучевая звёздочка: длинный вертикальный луч и короткие горизонтальные. */
+    private static void sparkle(Matrix4fc m, float x, float y, float z, float s, float[] c, float a) {
+        ribbon(m, x, y - s * 1.7f, z, x, y + s * 1.7f, z, s * 0.14f, c[0], c[1], c[2], a);
+        ribbon(m, x - s, y, z, x + s, y, z, s * 0.14f, 1f, 1f, 1f, a);
+        ribbon(m, x, y, z - s, x, y, z + s, s * 0.14f, 1f, 1f, 1f, a);
+    }
+
+    private static float pseudo(int i) {
+        return ((i * 37) % 10) / 10f;
+    }
+
+    /** Мелкие мерцающие блёстки, медленно поднимающиеся вокруг цели. */
+    private static void espSparkles(Matrix4fc m, float ox, float oy, float oz, float h, float r, float time,
+                                    float[] c1, float[] c2, float op) {
+        for (int i = 0; i < 12; i++) {
+            float ang = time * 0.4f + i * 0.53f;
+            float rad = r * (0.55f + 0.5f * pseudo(i));
+            float y = oy + h * ((time * 0.15f + i * 0.083f) % 1f);
+            float tw = (float) Math.sin(time * 3f + i * 1.9f);
+            float a = 0.35f + 0.65f * tw * tw;
+            sparkle(m, ox + (float) Math.cos(ang) * rad, y, oz + (float) Math.sin(ang) * rad, 0.035f,
+                    i % 2 == 0 ? c1 : c2, op * a);
+        }
+    }
+
+    /** Лист-комета: хвост из сегментов, ширина по профилю «капли» (круглая голова, острый кончик). */
+    private static void comet(Matrix4fc m, float[] px, float[] py, float[] pz, float maxW,
+                              float r, float g, float b, float a) {
+        int n = px.length;
+        for (int k = 1; k < n; k++) {
+            float f = k / (float) (n - 1);
+            float prof = f < 0.15f ? 0.6f + 0.4f * (f / 0.15f) : (1f - f) / 0.85f;
+            ribbon(m, px[k - 1], py[k - 1], pz[k - 1], px[k], py[k], pz[k], maxW * prof,
+                    r, g, b, a * (1f - f * 0.6f));
+        }
+    }
+
+    /**
+     * Призраки: быстрые «листья-кометы» кружат вокруг цели. У каждой три слоя свечения:
+     * широкий цветной ореол, средний и белая сердцевина. Рядом плавают мелкие огоньки.
+     */
     private static void espGhosts(Matrix4fc m, float ox, float oy, float oz, float h, float r, float time,
                                   float[] c1, float[] c2, float op) {
-        int tail = 16;
+        int tail = 14;
         for (int g = 0; g < 3; g++) {
             float[] col = g % 2 == 0 ? c1 : c2;
             float[] px = new float[tail], py = new float[tail], pz = new float[tail];
             for (int k = 0; k < tail; k++) {
-                float tk = time - k * 0.06f;
-                float ang = tk * 1.7f + g * 2.1f;
-                float rad = r * (0.85f + 0.2f * (float) Math.sin(tk * 0.7f + g));
+                float tk = time * 1.5f - k * 0.05f;
+                float ang = tk * 1.9f + g * 2.1f;
+                float rad = r * (0.8f + 0.25f * (float) Math.sin(tk * 0.8f + g * 1.3f));
                 px[k] = ox + (float) Math.cos(ang) * rad;
                 pz[k] = oz + (float) Math.sin(ang) * rad;
-                py[k] = oy + h * (0.5f + 0.45f * (float) Math.sin(tk * 1.1f + g * 1.9f));
+                py[k] = oy + h * (0.5f + 0.5f * (float) Math.sin(tk * 1.25f + g * 1.9f));
             }
-            for (int k = 1; k < tail; k++) {
-                float f = 1f - k / (float) tail;
-                ribbon(m, px[k - 1], py[k - 1], pz[k - 1], px[k], py[k], pz[k],
-                        0.002f + 0.03f * f, col[0], col[1], col[2], op * f * 0.9f);
-            }
-            star(m, px[0], py[0], pz[0], 0.12f, 1f, 1f, 1f, op);           // яркая голова
-            star(m, px[0], py[0], pz[0], 0.22f, col[0], col[1], col[2], op * 0.45f); // свечение
+            comet(m, px, py, pz, 0.075f, col[0], col[1], col[2], op * 0.25f);
+            comet(m, px, py, pz, 0.042f, col[0] * 0.5f + 0.5f, col[1] * 0.5f + 0.5f, col[2] * 0.5f + 0.5f, op * 0.6f);
+            comet(m, px, py, pz, 0.018f, 1f, 1f, 1f, op * 0.95f);
+            orb(m, px[0], py[0], pz[0], 0.06f * Math.max(0.8f, r), col, op);
         }
+        // Мелкие огоньки: поднимаются по кругу, мерцают
+        for (int i = 0; i < 14; i++) {
+            float ang = time * 0.9f + i * 0.39f;
+            float rad = r * (0.55f + 0.65f * pseudo(i + 2));
+            float y = oy + h * ((time * 0.07f + i * 0.071f) % 1f);
+            float fl = 0.6f + 0.4f * (float) Math.sin(time * 3f + i);
+            float[] col = i % 3 == 0 ? new float[]{1f, 1f, 1f} : (i % 3 == 1 ? c1 : c2);
+            orb(m, ox + (float) Math.cos(ang) * rad, y, oz + (float) Math.sin(ang) * rad,
+                    0.022f + 0.018f * pseudo(i), col, op * fl);
+        }
+        espSparkles(m, ox, oy, oz, h, r, time, c1, c2, op);
     }
 
-    /** Кольца: светящееся кольцо ходит вверх-вниз по телу, рядом кружат огоньки. */
+    /**
+     * Кольца: толстое светящееся кольцо с градиентом (фиолетовый край, синее тело, белая нить)
+     * плавно ходит по телу вверх-вниз; внутри лёгкая подсветка, вокруг бегут огоньки.
+     */
     private static void espRings(Matrix4fc m, float ox, float oy, float oz, float h, float r, float time,
                                  float[] c1, float[] c2, float op) {
-        float y1 = oy + h * (0.5f + 0.5f * (float) Math.sin(time * 0.8f));
-        float y2 = oy + h * (0.5f + 0.5f * (float) Math.sin(time * 0.8f + 2.2f));
-        ring(m, ox, y1, oz, r, 0.20f, 0.03f, 48, 0, false, c1[0], c1[1], c1[2], op * 0.12f);
-        ring(m, ox, y1, oz, r, 0.10f, 0.03f, 48, 0, false, c1[0], c1[1], c1[2], op * 0.3f);
-        ring(m, ox, y1, oz, r, 0.04f, 0.025f, 48, 0, false, c1[0], c1[1], c1[2], op);
-        ring(m, ox, y2, oz, r * 0.82f, 0.05f, 0.02f, 44, 0, false, c2[0], c2[1], c2[2], op * 0.7f);
-        ring(m, ox, oy + 0.03f, oz, r * 1.1f, 0.05f, 0.02f, 48, 0, false, c1[0], c1[1], c1[2], op * 0.5f);
-        for (int i = 0; i < 8; i++) {
-            float ang = time * 1.5f + i * 0.785f;
+        float rr = r * 0.85f;
+        float y1 = oy + h * (0.55f + 0.38f * (float) Math.sin(time * 0.6f));
+        float y2 = oy + h * (0.55f + 0.38f * (float) Math.sin(time * 0.6f - 0.7f));
+        disk(m, ox, y1, oz, rr, 40, c1[0], c1[1], c1[2], op * 0.07f);
+        ring(m, ox, y1, oz, rr, 0.34f, 0.03f, 56, 0, false, c2[0], c2[1], c2[2], op * 0.09f);
+        ring(m, ox, y1, oz, rr, 0.21f, 0.03f, 56, 0, false, c2[0], c2[1], c2[2], op * 0.2f);
+        ring(m, ox, y1, oz, rr, 0.12f, 0.035f, 56, 0, false, c1[0], c1[1], c1[2], op * 0.45f);
+        ring(m, ox, y1, oz, rr, 0.055f, 0.03f, 56, 0, false,
+                c1[0] * 0.5f + 0.5f, c1[1] * 0.5f + 0.5f, c1[2] * 0.5f + 0.5f, op * 0.85f);
+        ring(m, ox, y1, oz, rr, 0.02f, 0.025f, 56, 0, false, 1f, 1f, 1f, op * 0.95f);
+        ring(m, ox, y2, oz, rr * 0.92f, 0.08f, 0.02f, 48, 0, false, c2[0], c2[1], c2[2], op * 0.3f); // бледный след
+        for (int i = 0; i < 10; i++) {
+            float ang = time * 1.3f + i * 0.628f;
             float[] col = i % 2 == 0 ? c1 : c2;
-            star(m, ox + (float) Math.cos(ang) * r * 1.05f, y1 + (float) Math.sin(time * 2f + i) * 0.12f,
-                    oz + (float) Math.sin(ang) * r * 1.05f, 0.05f, col[0], col[1], col[2], op);
+            float y = y1 + (float) Math.sin(time * 2.2f + i * 1.3f) * 0.16f;
+            orb(m, ox + (float) Math.cos(ang) * rr * 1.08f, y, oz + (float) Math.sin(ang) * rr * 1.08f,
+                    0.03f, col, op * 0.9f);
         }
+        espSparkles(m, ox, oy, oz, h, r, time, c1, c2, op);
     }
 
-    /** Осколки стекла: кристаллы вокруг цели, слегка качаются и поворачиваются. */
+    /**
+     * Осколки стекла: семь тонких высоких кристаллов вокруг цели со светлой сердцевиной и бликом
+     * на вершине. В начале боя «вырастают» из земли, при каждом ударе слегка вытягиваются.
+     */
     private static void espShards(Matrix4fc m, float ox, float oy, float oz, float h, float r, float time,
                                   float[] c1, float[] c2, float op) {
-        int n = 9;
+        long now = System.currentTimeMillis();
+        float grow = Math.min(1f, (now - CombatState.startMs()) / 450f);
+        grow = 1f - (1f - grow) * (1f - grow) * (1f - grow);
+        float pulse = 1f + 0.25f * Math.max(0f, 1f - (now - CombatState.lastHitMs()) / 250f);
+        int n = 7;
         for (int i = 0; i < n; i++) {
-            float ang = i * (float) (Math.PI * 2 / n) + time * 0.25f;
-            float rad = r * (0.95f + 0.12f * (float) Math.sin(time + i));
+            float ang = i * (float) (Math.PI * 2 / n) + time * 0.18f;
+            float rad = r * (0.8f + 0.18f * (float) Math.sin(time * 0.9f + i * 1.4f));
             float bx = ox + (float) Math.cos(ang) * rad;
             float bz = oz + (float) Math.sin(ang) * rad;
-            float by = oy + 0.2f + 0.12f * (float) Math.sin(time * 1.3f + i * 1.7f);
-            // направление вверх с наклоном наружу
-            float dx = (float) Math.cos(ang) * 0.28f, dy = 1f, dz = (float) Math.sin(ang) * 0.28f;
+            float by = oy + 0.05f + 0.06f * (float) Math.sin(time * 1.1f + i * 1.7f);
+            float tilt = 0.32f + 0.12f * ((i * 3) % 4) / 3f;
+            float dx = (float) Math.cos(ang) * tilt, dy = 1f, dz = (float) Math.sin(ang) * tilt;
             float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
             dx /= len; dy /= len; dz /= len;
-            float L = h * 0.42f * (0.8f + 0.4f * ((i * 37 % 10) / 10f));
-            float[] col = i % 2 == 0 ? c1 : c2;
-            shard(m, bx, by, bz, dx, dy, dz, L, 0.075f, col[0], col[1], col[2], op * 0.55f);
-            shard(m, bx, by, bz, dx, dy, dz, L * 0.8f, 0.035f, 1f, 1f, 1f, op * 0.7f); // светлая «сердцевина»
+            float L = h * (0.55f + 0.4f * (((i * 5) % 7) / 6f)) * grow * pulse;
+            float[] col = i % 2 == 0 ? c2 : c1;
+            crystal(m, bx, by, bz, dx, dy, dz, L, 0.052f, col[0], col[1], col[2], op * 0.6f);
+            crystal(m, bx, by, bz, dx, dy, dz, L * 0.85f, 0.022f, col[0] * 0.4f + 0.6f, col[1] * 0.4f + 0.6f,
+                    col[2] * 0.4f + 0.6f, op * 0.8f);
+            sparkle(m, bx + dx * L, by + dy * L, bz + dz * L, 0.05f, col, op * 0.8f * grow);
+        }
+        for (int i = 0; i < 10; i++) {
+            float ang = time * 0.5f + i * 0.63f;
+            float rad = r * (0.5f + 0.7f * pseudo(i + 5));
+            float y = oy + h * ((time * 0.06f + i * 0.1f) % 1f);
+            float fl = 0.5f + 0.5f * (float) Math.sin(time * 3f + i * 2f);
+            orb(m, ox + (float) Math.cos(ang) * rad, y, oz + (float) Math.sin(ang) * rad,
+                    0.028f, i % 2 == 0 ? c1 : c2, op * fl);
         }
     }
 
-    /** Один кристалл: вытянутая восьмигранная пирамида вдоль направления d. */
-    private static void shard(Matrix4fc m, float bx, float by, float bz, float dx, float dy, float dz,
-                              float len, float w, float r, float g, float b, float a) {
-        // Две оси, перпендикулярные направлению
+    /** Кристалл: шестигранная призма с острым верхом и коротким острым низом, грани разной яркости. */
+    private static void crystal(Matrix4fc m, float bx, float by, float bz, float dx, float dy, float dz,
+                                float len, float w, float r, float g, float b, float a) {
         float hx = 1f, hy = 0f, hz = 0f;
         float ux = dy * hz - dz * hy, uy = dz * hx - dx * hz, uz = dx * hy - dy * hx;
         float ul = (float) Math.sqrt(ux * ux + uy * uy + uz * uz);
         ux /= ul; uy /= ul; uz /= ul;
         float vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux;
-        float[][] p = new float[4][3];
-        for (int k = 0; k < 4; k++) {
-            float ca = (float) Math.cos(k * Math.PI / 2), sa = (float) Math.sin(k * Math.PI / 2);
-            p[k][0] = bx + (ux * ca + vx * sa) * w;
-            p[k][1] = by + (uy * ca + vy * sa) * w;
-            p[k][2] = bz + (uz * ca + vz * sa) * w;
+        int n = 6;
+        float[][] top = new float[n][3], bot = new float[n][3];
+        for (int k = 0; k < n; k++) {
+            float ca = (float) Math.cos(k * Math.PI * 2 / n), sa = (float) Math.sin(k * Math.PI * 2 / n);
+            float ox = (ux * ca + vx * sa) * w, oy = (uy * ca + vy * sa) * w, oz = (uz * ca + vz * sa) * w;
+            top[k][0] = bx + dx * len * 0.72f + ox;
+            top[k][1] = by + dy * len * 0.72f + oy;
+            top[k][2] = bz + dz * len * 0.72f + oz;
+            bot[k][0] = bx + ox;
+            bot[k][1] = by + oy;
+            bot[k][2] = bz + oz;
         }
         float tx = bx + dx * len, ty = by + dy * len, tz = bz + dz * len;
-        float bxx = bx - dx * len * 0.3f, byy = by - dy * len * 0.3f, bzz = bz - dz * len * 0.3f;
-        for (int k = 0; k < 4; k++) {
-            float[] a0 = p[k], a1 = p[(k + 1) % 4];
-            float shade = 0.75f + 0.25f * (k % 2); // чередуем яркость граней: «грани» кристалла
-            quad(m, tx, ty, tz, a0[0], a0[1], a0[2], a1[0], a1[1], a1[2], tx, ty, tz,
-                    r * shade, g * shade, b * shade, a);
-            quad(m, bxx, byy, bzz, a0[0], a0[1], a0[2], a1[0], a1[1], a1[2], bxx, byy, bzz,
+        float ex = bx - dx * len * 0.18f, ey = by - dy * len * 0.18f, ez = bz - dz * len * 0.18f;
+        for (int k = 0; k < n; k++) {
+            int k2 = (k + 1) % n;
+            float shade = 0.7f + 0.3f * (k % 2);
+            float[] t0 = top[k], t1 = top[k2], b0 = bot[k], b1 = bot[k2];
+            quad(m, tx, ty, tz, t0[0], t0[1], t0[2], t1[0], t1[1], t1[2], tx, ty, tz, r * shade, g * shade, b * shade, a);
+            quad(m, t0[0], t0[1], t0[2], b0[0], b0[1], b0[2], b1[0], b1[1], b1[2], t1[0], t1[1], t1[2],
+                    r * shade, g * shade, b * shade, a * 0.8f);
+            quad(m, ex, ey, ez, b0[0], b0[1], b0[2], b1[0], b1[1], b1[2], ex, ey, ez,
                     r * shade * 0.8f, g * shade * 0.8f, b * shade * 0.8f, a);
+            // светлое ребро от плеча к вершине
+            ribbon(m, t0[0], t0[1], t0[2], tx, ty, tz, 0.004f, 1f, 1f, 1f, a * 0.7f);
         }
     }
 
-    /** Частицы ударов: искры (штрихи) или шары (светящиеся кубики). */
+    /** Частицы ударов: искры (штрихи с огоньком), шары или звёздочки. */
     private static void drawHitParticles(WorldRenderContext context, HitParticlesModule hp, Minecraft mc) {
         Vec3 cam = context.worldState().cameraRenderState.pos;
         Matrix4fc mat = context.matrices().last().pose();
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         float[] c1 = rgb(hp.color.rgb), c2 = rgb(hp.color2.rgb);
         float size = (float) hp.size.value;
-        boolean sparks = hp.style.index == 0;
+        long ms = System.currentTimeMillis();
         for (double[] p : hp.list) {
             float f = (float) (p[6] / p[7]);
             float a = Math.min(1f, f * 2f);
@@ -458,16 +558,23 @@ public final class WorldFx {
             float y = (float) (p[1] + p[4] * partial - cam.y);
             float z = (float) (p[2] + p[5] * partial - cam.z);
             float[] col = p[8] == 0 ? c1 : c2;
-            if (sparks) {
-                float vx = (float) p[3], vy = (float) p[4], vz = (float) p[5];
-                ribbon(mat, x - vx * 4f, y - vy * 4f, z - vz * 4f, x, y, z, 0.012f * size,
-                        col[0], col[1], col[2], a * 0.9f);
-                star(mat, x, y, z, 0.035f * size, 1f, 1f, 1f, a);
-            } else {
-                float s = 0.045f * size;
-                solidBox(mat, x - s * 2.4f, y - s * 2.4f, z - s * 2.4f, x + s * 2.4f, y + s * 2.4f, z + s * 2.4f,
-                        col[0], col[1], col[2], a * 0.22f);
-                solidBox(mat, x - s, y - s, z - s, x + s, y + s, z + s, 1f, 1f, 1f, a);
+            switch (hp.style.index) {
+                case 0 -> {
+                    float vx = (float) p[3], vy = (float) p[4], vz = (float) p[5];
+                    ribbon(mat, x - vx * 4f, y - vy * 4f, z - vz * 4f, x, y, z, 0.014f * size,
+                            col[0], col[1], col[2], a * 0.9f);
+                    star(mat, x, y, z, 0.03f * size, 1f, 1f, 1f, a);
+                }
+                case 1 -> {
+                    float s = 0.04f * size;
+                    solidBox(mat, x - s * 2.4f, y - s * 2.4f, z - s * 2.4f, x + s * 2.4f, y + s * 2.4f, z + s * 2.4f,
+                            col[0], col[1], col[2], a * 0.22f);
+                    solidBox(mat, x - s, y - s, z - s, x + s, y + s, z + s, 1f, 1f, 1f, a);
+                }
+                default -> {
+                    float tw = (float) Math.sin(ms / 70.0 + p[0] * 40);
+                    sparkle(mat, x, y, z, 0.06f * size, col, a * (0.55f + 0.45f * tw * tw));
+                }
             }
         }
     }
@@ -646,6 +753,10 @@ public final class WorldFx {
             tiltRing(mat, cx, cy, cz, base * 0.85f, 1.2f, time * 0.7f + 1f, -time * 1.1f, 40, 0.03f, c[0], c[1], c[2], 0.85f * op);
             tiltRing(mat, cx, cy, cz, base * 1.15f, time * 0.5f + 2f, 1.9f, time * 0.9f, 44, 0.03f, 1f, 1f, 1f, 0.6f * op);
         }
+        // Если камера слишком близко к цели, плавно гасим большие эффекты, чтобы не закрывали экран
+        float camDist = (float) Math.sqrt(cx * cx + cy * cy + cz * cz);
+        op *= Math.max(0f, Math.min(1f, (camDist - 1.2f) / 2f));
+        if (op <= 0.01f) return;
         boolean oldStyle = ModuleManager.oldStyle();
         if (!oldStyle && ob.wings.value) {
             drawWings(mat, cx, cy, cz, (float) Math.toRadians(mc.player.getViewYRot(partial)), time, c, op);

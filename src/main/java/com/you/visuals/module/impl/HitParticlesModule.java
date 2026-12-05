@@ -15,7 +15,7 @@ import net.minecraft.world.entity.LivingEntity;
  */
 public class HitParticlesModule extends Module {
 
-    public final Setting.Mode style = add(new Setting.Mode("Вид", 0, "Искры", "Шары"));
+    public final Setting.Mode style = add(new Setting.Mode("Вид", 0, "Искры", "Шары", "Звёзды"));
     public final Setting.Color color = add(new Setting.Color("Цвет 1", 0x4D9BFF));
     public final Setting.Color color2 = add(new Setting.Color("Цвет 2", 0xA855F7));
     public final Setting.Num count = add(new Setting.Num("Количество", 24, 8, 80, 4));
