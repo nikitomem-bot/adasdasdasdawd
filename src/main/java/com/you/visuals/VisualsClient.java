@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.you.visuals.config.ConfigManager;
 import com.you.visuals.gui.ClickGui;
 import com.you.visuals.module.ModuleManager;
+import com.you.visuals.module.impl.FunTimeHelperModule;
 import com.you.visuals.render.WorldFx;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -33,6 +34,7 @@ public class VisualsClient implements ClientModInitializer {
         // 1. Создаём все модули (HUD, Target HUD, Viewmodel)
         ModuleManager.init();
         Greeting.init();
+        FunTimeHelperModule.init();
         ConfigManager.ensurePresets();   // готовые конфиги blue, red, green
         ConfigManager.load("default");   // подхватываем сохранённые настройки
         WorldFx.init();

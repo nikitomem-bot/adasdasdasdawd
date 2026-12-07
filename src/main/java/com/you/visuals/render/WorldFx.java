@@ -31,6 +31,8 @@ import com.you.visuals.module.impl.BlockHighlightModule;
 import com.you.visuals.module.impl.HatModule;
 import com.you.visuals.module.impl.HitParticlesModule;
 import com.you.visuals.module.impl.TargetEspModule;
+import com.you.visuals.module.impl.FunTimeHelperModule;
+import com.you.visuals.module.impl.TargetHighlightModule;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
@@ -105,7 +107,11 @@ public final class WorldFx {
         HitParticlesModule hpm = ModuleManager.hitParticles();
         boolean espOn = te != null && te.isEnabled();
         boolean partOn = hpm != null && hpm.isEnabled() && !hpm.list.isEmpty();
-        if (!combat && !boxes && !jump && !trail && !hitCol && !bubble && !orbit && !death && !drone && !blockHl && !hat && !espOn && !partOn) return;
+        TargetHighlightModule thm = ModuleManager.highlight();
+        FunTimeHelperModule ftm = ModuleManager.funTime();
+        boolean highOn = thm != null && thm.isEnabled();
+        boolean ftOn = ftm != null && ftm.isEnabled();
+        if (!combat && !boxes && !jump && !trail && !hitCol && !bubble && !orbit && !death && !drone && !blockHl && !hat && !espOn && !partOn && !highOn && !ftOn) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (boxes) drawBoxes(context, bx, mc);
@@ -121,6 +127,8 @@ public final class WorldFx {
         if (hat) drawHats(context, ht, mc);
         if (espOn) drawTargetEsp(context, te, mc);
         if (partOn) drawHitParticles(context, hpm, mc);
+        if (highOn) drawTargetHighlight(context, thm, mc);
+        if (ftOn) drawFunTime(context, ftm, mc);
         if (buffer == null) return; // ничего не набрали
         drawBuffer(mc);
     }
@@ -642,6 +650,226 @@ public final class WorldFx {
         }
     }
 
+    // ================== Овалы, подсветка цели, помощник FunTime ==================
+
+    /** Базис «лицом к камере»: right и up (вверх всегда мировой). d = направление камера → точка. */
+    private static float[][] billboard(float cx, float cy, float cz) {
+        float dx = cx, dz = cz;
+        float hl = (float) Math.sqrt(dx * dx + dz * dz);
+        float[] r = hl < 1e-4f ? new float[]{1f, 0f, 0f} : new float[]{dz / hl, 0f, -dx / hl};
+        return new float[][]{r, new float[]{0f, 1f, 0f}};
+    }
+
+    /** Линия со свечением: три слоя разной ширины и прозрачности. */
+    private static void glowLine(Matrix4fc m, float ax, float ay, float az, float bx, float by, float bz,
+                                 float w, float[] c, float a) {
+        ribbon(m, ax, ay, az, bx, by, bz, w * 3.2f, c[0], c[1], c[2], a * 0.12f);
+        ribbon(m, ax, ay, az, bx, by, bz, w * 1.8f, c[0], c[1], c[2], a * 0.35f);
+        ribbon(m, ax, ay, az, bx, by, bz, w, c[0] * 0.4f + 0.6f, c[1] * 0.4f + 0.6f, c[2] * 0.4f + 0.6f, a * 0.95f);
+    }
+
+    /** Светящееся кольцо-овал, повёрнутое к камере. */
+    private static void glowOval(Matrix4fc m, float cx, float cy, float cz, float rx, float ry, float[] c, float a) {
+        float[][] bb = billboard(cx, cy, cz);
+        float[] r = bb[0], u = bb[1];
+        int n = 48;
+        float px = 0, py = 0, pz = 0;
+        for (int i = 0; i <= n; i++) {
+            float th = (float) (i * Math.PI * 2 / n);
+            float x = cx + r[0] * rx * (float) Math.cos(th) + u[0] * ry * (float) Math.sin(th);
+            float y = cy + r[1] * rx * (float) Math.cos(th) + u[1] * ry * (float) Math.sin(th);
+            float z = cz + r[2] * rx * (float) Math.cos(th) + u[2] * ry * (float) Math.sin(th);
+            if (i > 0) {
+                glowLine(m, px, py, pz, x, y, z, 0.022f, c, a);
+                ribbon(m, px, py, pz, x, y, z, 0.007f, 1f, 1f, 1f, a * 0.9f); // белая нить
+            }
+            px = x; py = y; pz = z;
+        }
+    }
+
+    /** Точка в плоскости «лицом к камере»: центр + right*x + up*y. */
+    private static void bpt(float[][] bb, float cx, float cy, float cz, float x, float y, float[] out) {
+        out[0] = cx + bb[0][0] * x + bb[1][0] * y;
+        out[1] = cy + bb[0][1] * x + bb[1][1] * y;
+        out[2] = cz + bb[0][2] * x + bb[1][2] * y;
+    }
+
+    /** Угловые скобки: четыре уголка вокруг центра, повёрнутые на rot. */
+    private static void brackets(Matrix4fc m, float[][] bb, float cx, float cy, float cz, float s, float arm,
+                                 float rot, float[] c, float a) {
+        float cs = (float) Math.cos(rot), sn = (float) Math.sin(rot);
+        float[] p0 = new float[3], p1 = new float[3], p2 = new float[3];
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sy = -1; sy <= 1; sy += 2) {
+                float x0 = sx * s, y0 = sy * s;
+                float x1 = x0 - sx * arm, y1 = y0;       // горизонтальное плечо
+                float x2 = x0, y2 = y0 - sy * arm;       // вертикальное плечо
+                bpt(bb, cx, cy, cz, x0 * cs - y0 * sn, x0 * sn + y0 * cs, p0);
+                bpt(bb, cx, cy, cz, x1 * cs - y1 * sn, x1 * sn + y1 * cs, p1);
+                bpt(bb, cx, cy, cz, x2 * cs - y2 * sn, x2 * sn + y2 * cs, p2);
+                glowLine(m, p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 0.02f, c, a);
+                glowLine(m, p0[0], p0[1], p0[2], p2[0], p2[1], p2[2], 0.02f, c, a);
+            }
+        }
+    }
+
+    /** Ромб (плоский): четыре стороны с лёгким свечением. */
+    private static void diamond(Matrix4fc m, float[][] bb, float cx, float cy, float cz, float rx, float ry,
+                                float rot, float[] c, float a, float thin) {
+        float cs = (float) Math.cos(rot), sn = (float) Math.sin(rot);
+        float[][] v = {{0, ry}, {rx, 0}, {0, -ry}, {-rx, 0}};
+        float[] p = new float[3], q = new float[3];
+        for (int i = 0; i < 4; i++) {
+            float[] a0 = v[i], a1 = v[(i + 1) % 4];
+            bpt(bb, cx, cy, cz, a0[0] * cs - a0[1] * sn, a0[0] * sn + a0[1] * cs, p);
+            bpt(bb, cx, cy, cz, a1[0] * cs - a1[1] * sn, a1[0] * sn + a1[1] * cs, q);
+            if (thin > 0f) {
+                glowLine(m, p[0], p[1], p[2], q[0], q[1], q[2], thin, c, a);
+            }
+        }
+        // заливка ромба двумя треугольниками
+        float[] t = new float[3], r2 = new float[3], b2 = new float[3], l2 = new float[3];
+        bpt(bb, cx, cy, cz, -sn * ry, cs * ry, t);
+        bpt(bb, cx, cy, cz, cs * rx, sn * rx, r2);
+        bpt(bb, cx, cy, cz, sn * ry, -cs * ry, b2);
+        bpt(bb, cx, cy, cz, -cs * rx, -sn * rx, l2);
+        quad(m, t[0], t[1], t[2], r2[0], r2[1], r2[2], b2[0], b2[1], b2[2], l2[0], l2[1], l2[2],
+                c[0], c[1], c[2], a * (thin > 0f ? 0.1f : 0.85f));
+    }
+
+    /** Подсветка цели: рамка, ромб, полумесяцы или парящие алмазы. */
+    private static void drawTargetHighlight(WorldRenderContext context, TargetHighlightModule th, Minecraft mc) {
+        LivingEntity t = CombatState.get(th.hold.value);
+        if (t == null || mc.level == null) return;
+        Vec3 cam = context.worldState().cameraRenderState.pos;
+        Matrix4fc mat = context.matrices().last().pose();
+        float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        Vec3 pos = t.getPosition(partial);
+        float h = t.getBbHeight();
+        float cx = (float) (pos.x - cam.x), cy = (float) (pos.y - cam.y) + h * 0.55f, cz = (float) (pos.z - cam.z);
+
+        long now = System.currentTimeMillis();
+        float remain = (float) (th.hold.value * 1000 - (now - CombatState.lastActivityMs()));
+        float op = (float) (th.opacity.value / 100.0) * Math.max(0f, Math.min(1f, remain / 500f));
+        float camDist = (float) Math.sqrt(cx * cx + cy * cy + cz * cz);
+        op *= Math.max(0f, Math.min(1f, (camDist - 0.8f) / 1.5f));
+        if (op <= 0.01f) return;
+
+        float time = (now % 100000L) / 1000f * (float) th.speed.value;
+        float[] c1 = rgb(th.color.rgb), c2 = rgb(th.color2.rgb);
+        float size = (float) th.size.value;
+        float[][] bb = billboard(cx, cy, cz);
+        float s = h * 0.3f * size * (1f + 0.04f * (float) Math.sin(time * 3f));
+
+        switch (th.style.index) {
+            case 1 -> { // ромб с уголками, медленно вращается
+                float rot = (float) Math.PI / 4 + time * 0.25f;
+                diamond(mat, bb, cx, cy, cz, s * 1.15f, s * 1.15f, rot, c1, op * 0.5f, 0.012f);
+                brackets(mat, bb, cx, cy, cz, s * 0.82f, s * 0.5f, rot, c1, op);
+            }
+            case 2 -> { // два светящихся полумесяца по бокам
+                for (int side = -1; side <= 1; side += 2) {
+                    float flap = 1f + 0.08f * (float) Math.sin(time * 1.6f + (side > 0 ? 0f : 1f));
+                    float[] p = new float[3], q = new float[3];
+                    int n = 16;
+                    for (int i = 0; i < n; i++) {
+                        float f0 = -1.25f + 2.5f * i / n, f1 = -1.25f + 2.5f * (i + 1) / n;
+                        float x0 = side * (s * 0.55f + s * 0.55f * (float) Math.cos(f0)) * flap, y0 = s * 1.15f * (float) Math.sin(f0);
+                        float x1 = side * (s * 0.55f + s * 0.55f * (float) Math.cos(f1)) * flap, y1 = s * 1.15f * (float) Math.sin(f1);
+                        bpt(bb, cx, cy, cz, x0, y0, p);
+                        bpt(bb, cx, cy, cz, x1, y1, q);
+                        float prof = (float) Math.cos((f0 + f1) * 0.5f * 0.8f);
+                        glowLine(mat, p[0], p[1], p[2], q[0], q[1], q[2], 0.05f * Math.max(0.15f, prof), c1, op);
+                    }
+                }
+            }
+            case 3 -> { // парящие алмазы
+                float[] col;
+                for (int i = 0; i < 14; i++) {
+                    float ang = time * 0.7f + i * 0.45f;
+                    float rad = s * (1.1f + 0.9f * pseudo(i + 1));
+                    float y = cy - h * 0.55f + h * ((time * 0.06f + i * 0.071f) % 1f);
+                    float x = cx + (float) Math.cos(ang) * rad;
+                    float z = cz + (float) Math.sin(ang) * rad;
+                    col = i % 3 == 0 ? new float[]{1f, 1f, 1f} : (i % 2 == 0 ? c1 : c2);
+                    float sz = 0.05f + 0.05f * pseudo(i);
+                    float[][] b2 = billboard(x, y, z);
+                    diamond(mat, b2, x, y, z, sz * 1.9f, sz * 2.6f, time * 2f + i, col, op * 0.22f, 0f);
+                    diamond(mat, b2, x, y, z, sz, sz * 1.4f, time * 2f + i, new float[]{col[0] * 0.4f + 0.6f,
+                            col[1] * 0.4f + 0.6f, col[2] * 0.4f + 0.6f}, op, 0f);
+                }
+            }
+            default -> { // рамка: четыре угла вокруг торса
+                brackets(mat, bb, cx, cy, cz, s, s * 0.5f, 0f, c1, op);
+            }
+        }
+    }
+
+    /** Зоны предметов FunTime: показываем, куда встанет трапка и пласт и какую область накроют пыль и дезориентация. */
+    private static void drawFunTime(WorldRenderContext context, FunTimeHelperModule ft, Minecraft mc) {
+        if (mc.player == null || mc.level == null || !ft.zones.value) return;
+        int kind = ft.kindOf(mc.player.getMainHandItem());
+        if (kind == 0) return;
+        Vec3 cam = context.worldState().cameraRenderState.pos;
+        Matrix4fc mat = context.matrices().last().pose();
+        float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        float fa = (float) (ft.fillAlpha.value / 100.0);
+        float pulse = 0.8f + 0.2f * (float) Math.sin(System.currentTimeMillis() / 250.0);
+
+        if (kind >= 3) {
+            // Пыль и дезориентация действуют вокруг тебя: кольцо на земле и прозрачная «стена»
+            Vec3 p = mc.player.getPosition(partial);
+            float ox = (float) (p.x - cam.x), oy = (float) (p.y - cam.y) + 0.03f, oz = (float) (p.z - cam.z);
+            float rad = (float) (kind == 3 ? ft.dustRadius.value : ft.disRadius.value);
+            float[] c = rgb(kind == 3 ? ft.dustColor.rgb : ft.disColor.rgb);
+            disk(mat, ox, oy, oz, rad, 64, c[0], c[1], c[2], fa * 0.6f * pulse);
+            ring(mat, ox, oy, oz, rad, 0.18f, 0.03f, 72, 0, false, c[0], c[1], c[2], 0.25f);
+            ring(mat, ox, oy, oz, rad, 0.06f, 0.03f, 72, 0, false, c[0], c[1], c[2], 0.95f);
+            int seg = 48;
+            for (int i = 0; i < seg; i++) {
+                float a0 = (float) (i * Math.PI * 2 / seg), a1 = (float) ((i + 1) * Math.PI * 2 / seg);
+                quad(mat, ox + (float) Math.cos(a0) * rad, oy, oz + (float) Math.sin(a0) * rad,
+                        ox + (float) Math.cos(a1) * rad, oy, oz + (float) Math.sin(a1) * rad,
+                        ox + (float) Math.cos(a1) * rad, oy + 2.5f, oz + (float) Math.sin(a1) * rad,
+                        ox + (float) Math.cos(a0) * rad, oy + 2.5f, oz + (float) Math.sin(a0) * rad,
+                        c[0], c[1], c[2], fa * 0.5f);
+            }
+            return;
+        }
+
+        // Трапка и пласт ставятся туда, куда смотришь: нужна точка на блоке
+        if (!(mc.hitResult instanceof BlockHitResult bhr) || bhr.getType() != HitResult.Type.BLOCK) return;
+        BlockPos place = bhr.getBlockPos().relative(bhr.getDirection());
+        float x1, x2, y1, y2, z1, z2;
+        float[] c;
+        if (kind == 1) { // трапка: куб вокруг точки
+            int size = (int) ft.trapSize.value;
+            int half = (size - 1) / 2;
+            x1 = place.getX() - half; x2 = x1 + size;
+            z1 = place.getZ() - half; z2 = z1 + size;
+            y1 = place.getY(); y2 = y1 + size;
+            c = rgb(ft.trapColor.rgb);
+        } else { // пласт: стена шириной W и высотой H поперёк взгляда
+            int w = (int) ft.plastWidth.value, hh = (int) ft.plastHeight.value;
+            boolean alongZ = mc.player.getDirection().getAxis() == net.minecraft.core.Direction.Axis.X;
+            if (alongZ) {
+                x1 = place.getX(); x2 = x1 + 1;
+                z1 = place.getZ() - w / 2; z2 = z1 + w;
+            } else {
+                z1 = place.getZ(); z2 = z1 + 1;
+                x1 = place.getX() - w / 2; x2 = x1 + w;
+            }
+            y1 = place.getY(); y2 = y1 + hh;
+            c = rgb(ft.plastColor.rgb);
+        }
+        float g = 0.004f;
+        float rx1 = (float) (x1 - cam.x) - g, rx2 = (float) (x2 - cam.x) + g;
+        float ry1 = (float) (y1 - cam.y) - g, ry2 = (float) (y2 - cam.y) + g;
+        float rz1 = (float) (z1 - cam.z) - g, rz2 = (float) (z2 - cam.z) + g;
+        solidBox(mat, rx1, ry1, rz1, rx2, ry2, rz2, c[0], c[1], c[2], fa * pulse);
+        edges(mat, rx1, ry1, rz1, rx2, ry2, rz2, 0.018f, c[0], c[1], c[2], 0.95f);
+    }
+
     // ================== Орбитальные эффекты и эффект смерти ==================
 
     /** Поворачивает точку: сначала вокруг оси X на tx, затем вокруг оси Z на tz. Результат в out. */
@@ -937,6 +1165,20 @@ public final class WorldFx {
         Vec3 cam = context.worldState().cameraRenderState.pos;
         Matrix4fc mat = context.matrices().last().pose();
         float cx = (float) (hb.cx - cam.x), cy = (float) (hb.cy - cam.y), cz = (float) (hb.cz - cam.z);
+        if (hb.style.index == 0) {
+            // Овал как на видео: светящееся кольцо-овал, повёрнутое к камере, чуть раздувается и гаснет
+            float[] col = rgb(hb.color.rgb);
+            float fade = (float) Math.pow(1f - t, 1.4) * (float) (hb.opacity.value / 100.0);
+            for (int k = 0; k < 2; k++) {
+                float tk = t - k * 0.12f;
+                if (tk < 0f) continue;
+                float sc = (0.9f - k * 0.14f) + 0.28f * (1f - (1f - tk) * (1f - tk));
+                float rx = (float) (hb.halfW * 0.5 + 0.35) * sc * 1.15f;
+                float ry = (float) hb.halfH * 1.05f * sc;
+                glowOval(mat, cx, cy, cz, rx, ry, col, fade * (k == 0 ? 1f : 0.55f));
+            }
+            return;
+        }
         float radius = (float) (hb.baseRadius * (1.0 + hb.grow.value * t));
         float[] c = rgb(hb.color.rgb);
         float a = (1f - t) * 0.9f * (float) (hb.opacity.value / 100.0);

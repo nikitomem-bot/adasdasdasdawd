@@ -16,6 +16,8 @@ import com.you.visuals.module.impl.DamageNumbersModule;
 import com.you.visuals.module.impl.DeathEffectsModule;
 import com.you.visuals.module.impl.Effects3DModule;
 import com.you.visuals.module.impl.EffectsHudModule;
+import com.you.visuals.module.impl.TargetHighlightModule;
+import com.you.visuals.module.impl.FunTimeHelperModule;
 import com.you.visuals.module.impl.FireModule;
 import com.you.visuals.module.impl.HealthHudModule;
 import com.you.visuals.module.impl.HitBubbleModule;
@@ -67,6 +69,8 @@ public final class ModuleManager {
     private static HatModule hat;
     private static TargetEspModule targetEsp;
     private static HitParticlesModule hitParticles;
+    private static TargetHighlightModule highlight;
+    private static FunTimeHelperModule funTime;
     private static InterfaceModule ui;
     private static MainMenuModule mainMenu;
     private static StyleModule style;
@@ -91,6 +95,8 @@ public final class ModuleManager {
         hat = new HatModule();
         targetEsp = new TargetEspModule();
         hitParticles = new HitParticlesModule();
+        highlight = new TargetHighlightModule();
+        funTime = new FunTimeHelperModule();
         ui = new InterfaceModule();
         mainMenu = new MainMenuModule();
         style = new StyleModule();
@@ -114,6 +120,7 @@ public final class ModuleManager {
         MODULES.add(crosshair);
         MODULES.add(new HitMarkerModule());
         MODULES.add(new DamageNumbersModule());
+        MODULES.add(funTime);
         // Эффекты
         MODULES.add(style);
         MODULES.add(fx);
@@ -124,6 +131,7 @@ public final class ModuleManager {
         MODULES.add(trail);
         MODULES.add(hitColor);
         MODULES.add(targetEsp);
+        MODULES.add(highlight);
         MODULES.add(hitParticles);
         MODULES.add(hitBubble);
         MODULES.add(new SymbolsModule());
@@ -158,6 +166,8 @@ public final class ModuleManager {
     public static HatModule hat() { return hat; }
     public static TargetEspModule targetEsp() { return targetEsp; }
     public static HitParticlesModule hitParticles() { return hitParticles; }
+    public static TargetHighlightModule highlight() { return highlight; }
+    public static FunTimeHelperModule funTime() { return funTime; }
 
     public static MainMenuModule mainMenu() { return mainMenu; }
 
