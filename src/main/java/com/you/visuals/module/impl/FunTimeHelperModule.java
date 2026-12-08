@@ -29,12 +29,17 @@ import net.minecraft.world.item.component.ItemLore;
  */
 public class FunTimeHelperModule extends Module {
 
-    public final Setting.Bool placement = add(new Setting.Bool("Показывать зоны предметов", true));
-    public final Setting.Num trapSize = add(new Setting.Num("Трапка: размер куба", 3, 3, 9, 2));
+    public final Setting.Bool zones = add(new Setting.Bool("Показывать зоны предметов", true));
+    public final Setting.Num trapSize = add(new Setting.Num("Трапка: размер куба", 3, 1, 9, 1));
     public final Setting.Num plastWidth = add(new Setting.Num("Пласт: ширина", 5, 1, 15, 1));
     public final Setting.Num plastHeight = add(new Setting.Num("Пласт: высота", 5, 1, 15, 1));
     public final Setting.Num dustRadius = add(new Setting.Num("Явная пыль: радиус", 10, 3, 30, 1));
     public final Setting.Num disRadius = add(new Setting.Num("Дезориентация: радиус", 10, 3, 30, 1));
+    public final Setting.Num fillAlpha = add(new Setting.Num("Прозрачность заливки зон %", 22, 5, 70, 1));
+    public final Setting.Color trapColor = add(new Setting.Color("Цвет трапки", 0xF28C28));
+    public final Setting.Color plastColor = add(new Setting.Color("Цвет пласта", 0x36C5D6));
+    public final Setting.Color dustColor = add(new Setting.Color("Цвет явной пыли", 0xF2D338));
+    public final Setting.Color disColor = add(new Setting.Color("Цвет дезориентации", 0xA855F7));
     public final Setting.Bool auction = add(new Setting.Bool("Аукцион: что выгоднее", true));
 
     private static final Pattern NUMBER = Pattern.compile("\\d[\\d\\s.,]*");
@@ -59,7 +64,8 @@ public class FunTimeHelperModule extends Module {
         return k != 0 ? k : kindOf(mc.player.getOffhandItem());
     }
 
-    private static int kindOf(ItemStack st) {
+    /** Что за предмет: 0 нет, 1 трапка, 2 пласт, 3 явная пыль, 4 дезориентация (по названию). */
+    public static int kindOf(ItemStack st) {
         if (st.isEmpty()) return 0;
         String n = st.getHoverName().getString().toLowerCase(Locale.ROOT);
         if (n.contains("трапк")) return 1;
@@ -73,7 +79,7 @@ public class FunTimeHelperModule extends Module {
     @Override
     public void renderHud(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
-        if (!placement.value || mc.player == null || mc.screen != null) return;
+        if (!zones.value || mc.player == null || mc.screen != null) return;
         String text = switch (heldKind(mc)) {
             case 1 -> "Трапка: куб " + (int) trapSize.value + "x" + (int) trapSize.value + "x" + (int) trapSize.value;
             case 2 -> "Пласт: " + (int) plastWidth.value + "x" + (int) plastHeight.value;
