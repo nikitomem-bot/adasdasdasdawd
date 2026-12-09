@@ -8,6 +8,7 @@ import com.you.visuals.module.impl.HatModule;
 import com.you.visuals.module.impl.ConsumablesHudModule;
 import com.you.visuals.module.impl.BlockHighlightModule;
 import com.you.visuals.module.impl.ArmorHudModule;
+import com.you.visuals.module.impl.AccessoriesModule;
 import com.you.visuals.module.impl.AmbientParticlesModule;
 import com.you.visuals.module.impl.ConfigsModule;
 import com.you.visuals.module.impl.CpsModule;
@@ -67,6 +68,7 @@ public final class ModuleManager {
     private static SkyModule sky;
     private static BlockHighlightModule blockHl;
     private static HatModule hat;
+    private static AccessoriesModule accessories;
     private static TargetEspModule targetEsp;
     private static HitParticlesModule hitParticles;
     private static TargetHighlightModule highlight;
@@ -93,6 +95,7 @@ public final class ModuleManager {
         sky = new SkyModule();
         blockHl = new BlockHighlightModule();
         hat = new HatModule();
+        accessories = new AccessoriesModule();
         targetEsp = new TargetEspModule();
         hitParticles = new HitParticlesModule();
         highlight = new TargetHighlightModule();
@@ -140,6 +143,7 @@ public final class ModuleManager {
         MODULES.add(sky);
         MODULES.add(blockHl);
         MODULES.add(hat);
+        MODULES.add(accessories);
         MODULES.add(new AmbientParticlesModule());
         // Конфиги, ресурсы, меню
         MODULES.add(new ConfigsModule());
@@ -164,6 +168,7 @@ public final class ModuleManager {
     public static SkyModule sky() { return sky; }
     public static BlockHighlightModule blockHl() { return blockHl; }
     public static HatModule hat() { return hat; }
+    public static AccessoriesModule accessories() { return accessories; }
     public static TargetEspModule targetEsp() { return targetEsp; }
     public static HitParticlesModule hitParticles() { return hitParticles; }
     public static TargetHighlightModule highlight() { return highlight; }

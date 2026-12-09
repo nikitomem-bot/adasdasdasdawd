@@ -27,6 +27,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import com.you.visuals.module.impl.AccessoriesModule;
 import com.you.visuals.module.impl.BlockHighlightModule;
 import com.you.visuals.module.impl.HatModule;
 import com.you.visuals.module.impl.HitParticlesModule;
@@ -111,7 +112,9 @@ public final class WorldFx {
         FunTimeHelperModule ftm = ModuleManager.funTime();
         boolean highOn = thm != null && thm.isEnabled();
         boolean ftOn = ftm != null && ftm.isEnabled();
-        if (!combat && !boxes && !jump && !trail && !hitCol && !bubble && !orbit && !death && !drone && !blockHl && !hat && !espOn && !partOn && !highOn && !ftOn) return;
+        AccessoriesModule acm = ModuleManager.accessories();
+        boolean accOn = acm != null && acm.isEnabled();
+        if (!combat && !boxes && !jump && !trail && !hitCol && !bubble && !orbit && !death && !drone && !blockHl && !hat && !espOn && !partOn && !highOn && !ftOn && !accOn) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (boxes) drawBoxes(context, bx, mc);
@@ -129,6 +132,7 @@ public final class WorldFx {
         if (partOn) drawHitParticles(context, hpm, mc);
         if (highOn) drawTargetHighlight(context, thm, mc);
         if (ftOn) drawFunTime(context, ftm, mc);
+        if (accOn) drawAccessories(context, acm, mc);
         if (buffer == null) return; // ничего не набрали
         drawBuffer(mc);
     }
@@ -585,6 +589,170 @@ public final class WorldFx {
                 }
             }
         }
+    }
+
+    // ================== Аксессуары на персонаже ==================
+
+    /** Нимб, корона, крылья и хвост на твоём персонаже (виден от третьего лица). */
+    private static void drawAccessories(WorldRenderContext context, AccessoriesModule ac, Minecraft mc) {
+        if (mc.player == null) return;
+        boolean first = mc.options.getCameraType().isFirstPerson();
+        if (first && !ac.firstPerson.value) return;
+        Vec3 cam = context.worldState().cameraRenderState.pos;
+        Matrix4fc mat = context.matrices().last().pose();
+        float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        Vec3 p = mc.player.getPosition(partial);
+        float ox = (float) (p.x - cam.x), oy = (float) (p.y - cam.y), oz = (float) (p.z - cam.z);
+        // Куда повёрнуто тело: вперёд (f) и вправо (r) в горизонтальной плоскости
+        float bodyDeg = mc.player.yBodyRotO + (mc.player.yBodyRot - mc.player.yBodyRotO) * partial;
+        float yaw = (float) Math.toRadians(bodyDeg);
+        float fx = (float) -Math.sin(yaw), fz = (float) Math.cos(yaw);
+        float rx = (float) -Math.cos(yaw), rz = (float) -Math.sin(yaw);
+        float h = mc.player.getBbHeight();
+        float size = (float) ac.size.value;
+        float op = (float) (ac.opacity.value / 100.0);
+        float time = (System.currentTimeMillis() % 100000L) / 1000f * (float) ac.flap.value;
+        float[] c1 = rgb(ac.color.rgb), c2 = rgb(ac.color2.rgb);
+
+        if (ac.halo.value) accHalo(mat, ox, oy + h + 0.2f * size, oz, size, c1, op);
+        if (ac.crown.value) accCrown(mat, ox, oy + h - 0.04f, oz, size, c1, c2, op);
+        if (ac.wings.value) {
+            float back = mc.player.isCrouching() ? 0.18f : 0f; // при приседании крылья чуть отходят назад
+            float wy = oy + h * 0.72f;
+            switch (ac.wingStyle.index) {
+                case 1 -> accDragonWings(mat, ox - fx * back, wy, oz - fz * back, fx, fz, rx, rz, size, time, c1, c2, op);
+                case 2 -> accCrystalWings(mat, ox - fx * back, wy, oz - fz * back, fx, fz, rx, rz, size, time, c1, c2, op);
+                default -> accAngelWings(mat, ox - fx * back, wy, oz - fz * back, fx, fz, rx, rz, size, time, c1, c2, op);
+            }
+        }
+        if (ac.tail.value) accTail(mat, ox, oy + h * 0.45f, oz, fx, fz, rx, rz, size, time, c1, c2, op);
+    }
+
+    /** Нимб: светящееся кольцо над головой. */
+    private static void accHalo(Matrix4fc m, float x, float y, float z, float size, float[] c, float op) {
+        float r = 0.3f * size;
+        ring(m, x, y, z, r, 0.12f, 0.03f, 40, 0, false, c[0], c[1], c[2], op * 0.18f);
+        ring(m, x, y, z, r, 0.06f, 0.03f, 40, 0, false, c[0], c[1], c[2], op * 0.6f);
+        ring(m, x, y, z, r, 0.025f, 0.025f, 40, 0, false, 1f, 1f, 0.9f, op);
+    }
+
+    /** Корона: ободок и восемь зубцов с камнями на кончиках. */
+    private static void accCrown(Matrix4fc m, float x, float y, float z, float size, float[] c, float[] gem, float op) {
+        float r = 0.25f * size;
+        int n = 8;
+        ring(m, x, y + 0.01f, z, r, 0.035f, 0.035f, 32, 0, false, c[0], c[1], c[2], op);
+        for (int i = 0; i < n; i++) {
+            float a0 = (float) (i * Math.PI * 2 / n), a1 = (float) ((i + 1) * Math.PI * 2 / n);
+            float am = (a0 + a1) / 2f;
+            float hh = (i % 2 == 0 ? 0.26f : 0.17f) * size;
+            float tx = x + (float) Math.cos(am) * r, tz = z + (float) Math.sin(am) * r;
+            quad(m, x + (float) Math.cos(a0) * r, y, z + (float) Math.sin(a0) * r,
+                    x + (float) Math.cos(a1) * r, y, z + (float) Math.sin(a1) * r,
+                    tx, y + hh, tz, tx, y + hh, tz, c[0], c[1], c[2], op);
+            if (i % 2 == 0) star(m, tx, y + hh + 0.02f, tz, 0.045f * size, gem[0], gem[1], gem[2], op);
+        }
+    }
+
+    /** Ангельские крылья: веер перьев с мягким свечением, машут. */
+    private static void accAngelWings(Matrix4fc m, float ox, float oy, float oz, float fx, float fz, float rx, float rz,
+                                      float size, float time, float[] c1, float[] c2, float op) {
+        float[] col = {c1[0] * 0.35f + 0.65f, c1[1] * 0.35f + 0.65f, c1[2] * 0.35f + 0.65f}; // светлее основного цвета
+        float flap = (float) Math.sin(time * 2.2f) * 0.2f;
+        for (int side = -1; side <= 1; side += 2) {
+            float x0 = ox - fx * 0.14f + rx * side * 0.1f, y0 = oy, z0 = oz - fz * 0.14f + rz * side * 0.1f;
+            for (int i = 0; i < 8; i++) {
+                float a = 1.2f - i * 0.24f + flap * (1f - i * 0.07f);
+                float ca = (float) Math.cos(a), sa = (float) Math.sin(a);
+                float dx = (rx * side * 0.85f - fx * 0.35f) * ca, dy = sa, dz = (rz * side * 0.85f - fz * 0.35f) * ca;
+                float len = size * (0.55f + 0.65f * (float) Math.sin(Math.PI * (i + 1) / 9.0));
+                float tx = x0 + dx * len, ty = y0 + dy * len, tz = z0 + dz * len;
+                float px = -dz, pz = dx; // перпендикуляр в горизонтальной плоскости
+                float pl = (float) Math.sqrt(px * px + pz * pz);
+                if (pl < 1e-4f) continue;
+                float wd = 0.095f * size / pl;
+                float mx = x0 + dx * len * 0.45f, my = y0 + dy * len * 0.45f, mz = z0 + dz * len * 0.45f;
+                // мягкий ореол и само перо
+                quad(m, x0, y0, z0, mx + px * wd * 1.7f, my, mz + pz * wd * 1.7f, tx, ty, tz,
+                        mx - px * wd * 1.7f, my, mz - pz * wd * 1.7f, c2[0], c2[1], c2[2], op * 0.18f);
+                quad(m, x0, y0, z0, mx + px * wd, my, mz + pz * wd, tx, ty, tz,
+                        mx - px * wd, my, mz - pz * wd, col[0], col[1], col[2], op * 0.92f);
+                star(m, tx, ty, tz, 0.035f * size, 1f, 1f, 1f, op * 0.8f);
+            }
+        }
+    }
+
+    /** Драконьи крылья: кости и перепонки между пальцами. */
+    private static void accDragonWings(Matrix4fc m, float ox, float oy, float oz, float fx, float fz, float rx, float rz,
+                                       float size, float time, float[] c1, float[] c2, float op) {
+        float flap = (float) Math.sin(time * 1.8f) * 0.28f;
+        for (int side = -1; side <= 1; side += 2) {
+            float x0 = ox - fx * 0.14f + rx * side * 0.08f, y0 = oy, z0 = oz - fz * 0.14f + rz * side * 0.08f;
+            // Плечо, локоть, запястье
+            float ex = x0 + (rx * side * 0.45f - fx * 0.15f) * size, ey = y0 + (0.5f + flap * 0.5f) * size;
+            float ez = z0 + (rz * side * 0.45f - fz * 0.15f) * size;
+            float wx = ex + rx * side * 0.55f * size, wy = ey + (0.12f + flap * 0.4f) * size;
+            float wz = ez + rz * side * 0.55f * size;
+            ribbon(m, x0, y0, z0, ex, ey, ez, 0.03f * size, c1[0], c1[1], c1[2], op);
+            ribbon(m, ex, ey, ez, wx, wy, wz, 0.025f * size, c1[0], c1[1], c1[2], op);
+            int fingers = 4;
+            float[] tx = new float[fingers], ty = new float[fingers], tz = new float[fingers];
+            for (int k = 0; k < fingers; k++) {
+                float b = 0.55f - k * 0.38f + flap;
+                float cb = (float) Math.cos(b), sb = (float) Math.sin(b);
+                float len = (1.05f - k * 0.12f) * size;
+                tx[k] = wx + (rx * side * 0.9f - fx * 0.3f) * cb * len;
+                ty[k] = wy + sb * len;
+                tz[k] = wz + (rz * side * 0.9f - fz * 0.3f) * cb * len;
+                ribbon(m, wx, wy, wz, tx[k], ty[k], tz[k], 0.018f * size, c1[0], c1[1], c1[2], op);
+            }
+            // Перепонки: между пальцами и вдоль тела
+            float lx = x0, ly = y0 - 0.25f * size, lz = z0;
+            for (int k = 0; k < fingers - 1; k++) {
+                quad(m, wx, wy, wz, tx[k], ty[k], tz[k], tx[k + 1], ty[k + 1], tz[k + 1], wx, wy, wz,
+                        c2[0], c2[1], c2[2], op * 0.6f);
+            }
+            quad(m, lx, ly, lz, wx, wy, wz, tx[fingers - 1], ty[fingers - 1], tz[fingers - 1], lx, ly, lz,
+                    c2[0], c2[1], c2[2], op * 0.5f);
+            quad(m, x0, y0, z0, ex, ey, ez, wx, wy, wz, x0, y0, z0, c2[0], c2[1], c2[2], op * 0.45f);
+        }
+    }
+
+    /** Кристальные крылья: веер светящихся кристаллов. */
+    private static void accCrystalWings(Matrix4fc m, float ox, float oy, float oz, float fx, float fz, float rx, float rz,
+                                        float size, float time, float[] c1, float[] c2, float op) {
+        float flap = (float) Math.sin(time * 1.6f) * 0.15f;
+        for (int side = -1; side <= 1; side += 2) {
+            float x0 = ox - fx * 0.14f + rx * side * 0.1f, y0 = oy, z0 = oz - fz * 0.14f + rz * side * 0.1f;
+            for (int i = 0; i < 7; i++) {
+                float a = 1.1f - i * 0.28f + flap;
+                float ca = (float) Math.cos(a), sa = (float) Math.sin(a);
+                float dx = (rx * side * 0.8f - fx * 0.4f) * ca, dy = sa, dz = (rz * side * 0.8f - fz * 0.4f) * ca;
+                float dl = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+                dx /= dl; dy /= dl; dz /= dl;
+                float len = size * (0.5f + 0.5f * (float) Math.sin(Math.PI * (i + 1) / 8.0));
+                float[] col = i % 2 == 0 ? c1 : c2;
+                crystal(m, x0, y0, z0, dx, dy, dz, len, 0.05f * size, col[0], col[1], col[2], op * 0.75f);
+                crystal(m, x0, y0, z0, dx, dy, dz, len * 0.85f, 0.022f * size, col[0] * 0.4f + 0.6f,
+                        col[1] * 0.4f + 0.6f, col[2] * 0.4f + 0.6f, op * 0.9f);
+            }
+        }
+    }
+
+    /** Хвост: цепочка сегментов, плавно виляет. */
+    private static void accTail(Matrix4fc m, float ox, float oy, float oz, float fx, float fz, float rx, float rz,
+                                float size, float time, float[] c1, float[] c2, float op) {
+        int n = 12;
+        float px = ox - fx * 0.12f, py = oy, pz = oz - fz * 0.12f;
+        for (int k = 1; k <= n; k++) {
+            float wag = (float) Math.sin(time * 2.5f - k * 0.45f) * 0.045f * k * size;
+            float nx = ox - fx * (0.12f + 0.085f * k) * size + rx * wag;
+            float ny = oy - 0.012f * k * size + (float) Math.sin(time * 1.7f - k * 0.3f) * 0.01f * k;
+            float nz = oz - fz * (0.12f + 0.085f * k) * size + rz * wag;
+            float f = 1f - k / (float) (n + 2);
+            ribbon(m, px, py, pz, nx, ny, nz, 0.05f * size * f + 0.008f, c1[0], c1[1], c1[2], op * 0.95f);
+            px = nx; py = ny; pz = nz;
+        }
+        star(m, px, py, pz, 0.07f * size, c2[0], c2[1], c2[2], op);
     }
 
     // ================== Подсветка блока и шляпа ==================
